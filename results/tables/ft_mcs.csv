@@ -1,0 +1,33 @@
+model,pvalue,in_set,test_qlike,kind
+HARX_C_log,1.0,True,0.20562068038892878,new (log or tuned)
+HARX_CO,0.783,True,0.4542343538001459,new (log or tuned)
+EGARCH_t,0.783,True,0.33095608140505217,new (log or tuned)
+M3_log,0.783,True,0.3072108907143236,new (log or tuned)
+HARX_C,0.783,True,0.2860567816414698,original
+HAR_log,0.783,True,0.2846682081576473,new (log or tuned)
+HARX_C_mz,0.783,True,0.275422367817705,baseline / average / recalibrated
+EGARCHX_CI,0.783,True,0.2870910937860439,new (log or tuned)
+HARX_CI_mz,0.783,True,0.26907319008276537,baseline / average / recalibrated
+HAR_h,0.783,True,0.3061691874794881,original
+COMBO,0.783,True,0.2562871651978266,baseline / average / recalibrated
+GARCHX_C_mz,0.783,True,0.25618187044295326,baseline / average / recalibrated
+GARCHX_CI_mz,0.783,True,0.25601385285623623,baseline / average / recalibrated
+RW_RV,0.783,True,0.25674676451290024,baseline / average / recalibrated
+EGARCHX_C,0.783,True,0.2670763293954976,new (log or tuned)
+GARCHX_C,0.783,True,0.23654145387729683,original
+GARCHX_CI,0.783,True,0.23643415053016056,original
+GARCHX_CO,0.783,True,0.2358431144773369,new (log or tuned)
+GARCHX_CIO,0.783,True,0.23584422348662587,new (log or tuned)
+HAR_h_log,0.783,True,0.23986726875348463,new (log or tuned)
+HARX_CI_log,0.783,True,0.2075026454503403,new (log or tuned)
+HAR_h_mz,0.5625,True,0.3189728036275484,baseline / average / recalibrated
+M1_log,0.5625,True,0.31962720561234553,new (log or tuned)
+M2_log,0.498,True,0.3316601843062156,new (log or tuned)
+GARCH_t,0.4435,True,0.32018736335431847,original
+HARX_CI,0.2735,True,4.371773535502122,original
+M3,0.2735,True,0.3803633844854429,original
+M2,0.2735,True,0.3861140630790354,original
+M1,0.2735,True,0.33741852044910886,original
+HAR_hd,0.263,True,151.25432517037842,new (log or tuned)
+HARX_CIO,0.208,True,17.77341901772362,new (log or tuned)
+HAR,0.1645,True,1976.996553757094,original

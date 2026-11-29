@@ -1,0 +1,2 @@
+winner,test_qlike,mcs_pvalue,models_in_set,holdout_qlike,holdout_rank,combined_qlike,combined_rank,n_models,holdout_dm_p_vs_GARCHX_CI,holdout_dm_p_vs_M3
+HARX_C_log,0.20562068038892878,1.0,32,0.4271583279549178,18,0.22993578804861053,2,32,0.592733866201354,0.7237326088533025
