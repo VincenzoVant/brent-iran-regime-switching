@@ -1,0 +1,29 @@
+check,instrument,date,value,detail
+close_2026-02-27,FRED spot,2026-02-27,71.32,
+peak_close_after,FRED spot,2026-04-07,138.21,window 2026-02-28 to 2026-11-06
+intraday_high_after,Dukascopy CFD,2026-03-09,119.447,same window as the spot peak
+week_2026-03-06_change,FRED spot,2026-03-06,29.445939096942375,log % change; rank 1 of 2041 (1 = largest gain)
+reaction_move,FRED spot,2011-12-27,-1.5922401171303058,hormuz_2011: reaction day 2011-12-28
+move_5d,FRED spot,2011-12-27,3.943997071742311,hormuz_2011: 5 trading days after 2011-12-28
+reaction_move,FRED spot,2018-05-08,-0.7892976588628753,jcpoa_2018: reaction day 2018-05-08
+move_5d,FRED spot,2018-05-08,5.605351170568551,jcpoa_2018: 5 trading days after 2018-05-08
+reaction_move,FRED spot,2019-06-13,2.627311060655213,tankers_2019: reaction day 2019-06-13
+move_5d,FRED spot,2019-06-13,6.130392474862156,tankers_2019: 5 trading days after 2019-06-13
+reaction_move,FRED spot,2019-09-14,11.706122448979595,abqaiq_2019: reaction day 2019-09-16
+move_5d,FRED spot,2019-09-14,5.567346938775497,abqaiq_2019: 5 trading days after 2019-09-16
+reaction_move,FRED spot,2020-01-03,3.0275913497390006,soleimani_2020: reaction day 2020-01-03
+move_5d,FRED spot,2020-01-03,-0.41759880686055295,soleimani_2020: 5 trading days after 2020-01-03
+reaction_move,FRED spot,2024-04-13,-2.448453608247425,iran_israel_apr2024: reaction day 2024-04-15
+move_5d,FRED spot,2024-04-13,-6.250000000000011,iran_israel_apr2024: 5 trading days after 2024-04-15
+reaction_move,FRED spot,2024-10-01,4.077401520387003,iran_israel_oct2024: reaction day 2024-10-01
+move_5d,FRED spot,2024-10-01,8.071872840359372,iran_israel_oct2024: 5 trading days after 2024-10-01
+reaction_move,FRED spot,2025-06-13,7.284020327498575,israel_iran_2025: reaction day 2025-06-13
+move_5d,FRED spot,2025-06-13,11.13777526821005,israel_iran_2025: 5 trading days after 2025-06-13
+reaction_move,FRED spot,2026-02-28,8.300616937745374,hormuz_2026: reaction day 2026-03-02
+move_5d,FRED spot,2026-02-28,32.29108244531689,hormuz_2026: 5 trading days after 2026-03-02
+reaction_move,FRED spot,2008-09-15,-4.153862456289081,lehman_2008: reaction day 2008-09-15
+move_5d,FRED spot,2008-09-15,6.421532266610153,lehman_2008: 5 trading days after 2008-09-15
+reaction_move,FRED spot,2020-03-09,-22.521929824561404,covid_2020: reaction day 2020-03-09
+move_5d,FRED spot,2020-03-09,-38.640350877192986,covid_2020: 5 trading days after 2020-03-09
+reaction_move,FRED spot,2022-02-24,2.0143015409406884,russia_ukraine_2022: reaction day 2022-02-24
+move_5d,FRED spot,2022-02-24,16.184912881458335,russia_ukraine_2022: 5 trading days after 2022-02-24

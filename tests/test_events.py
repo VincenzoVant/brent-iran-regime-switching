@@ -21,9 +21,9 @@ def toy_fc_full():
     rng = np.random.default_rng(1)
     d = pd.date_range("2013-01-04", "2026-11-06", freq="W-FRI")
     rows = []
-    for m in ("M2", "M3"):
+    for m in ("M1", "M2", "M3"):
         rows.append(pd.DataFrame({"date": d, "model": m, "target": "p_high", "forecast": rng.uniform(0, 1, len(d))}))
-    for m in ("M2", "M3", "HARX_CI"):
+    for m in ("M1", "M2", "M3", "HARX_C_log", "GARCHX_CO", "HAR_h"):
         rows.append(pd.DataFrame({"date": d, "model": m, "target": "var", "forecast": rng.uniform(2, 15, len(d))}))
     f = pd.concat(rows, ignore_index=True)
     f["origin"] = f["date"] - pd.Timedelta(days=7)
@@ -94,7 +94,7 @@ def test_non_iran_events_are_included_with_iran_false():
 
 def test_qlike_matches_formula():
     t = EV.event_table(C.EVENTS, toy_panel_full(), toy_fc_full(), toy_filt(), k=0)
-    r = t[(t.event_id == "abqaiq_2019") & (t.model == "HARX_CI")].iloc[0]
+    r = t[(t.event_id == "abqaiq_2019") & (t.model == "HAR_h")].iloc[0]
     x = r["actual"] / r["var_fc"]
     assert np.isclose(r["qlike"], x - np.log(x) - 1)
 
@@ -136,3 +136,11 @@ def test_fact_check_table_labels_intraday_separately():
     t = EV.fact_check_table(b, intra, C.EVENTS)
     d = t[t["instrument"] == "Dukascopy CFD"]
     assert len(d) == 1 and d["value"].iloc[0] == 120.0
+
+
+def test_event_table_has_the_six_models_and_p_high_only_for_regime_models():
+    t = EV.event_table(C.EVENTS, toy_panel_full(), toy_fc_full(), toy_filt(), k=0)
+    assert set(t["model"]) == set(EV.EVENT_MODELS) == {"M1", "M2", "M3", "HARX_C_log", "GARCHX_CO", "HAR_h"}
+    late = t[t.event_id == "abqaiq_2019"].set_index("model")
+    assert late.loc[list(EV.MS_MODELS), "oos_pi_H"].notna().all()
+    assert late.loc[["HARX_C_log", "GARCHX_CO", "HAR_h"], ["filt_P_H", "oos_pi_H"]].isna().all().all()

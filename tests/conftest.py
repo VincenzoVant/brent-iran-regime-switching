@@ -251,9 +251,9 @@ def _event_split(weeks) -> np.ndarray:
 
 
 def toy_event_tbl(event_id="hormuz_2011", oos=True) -> pd.DataFrame:
-    """Hand-built frame with exactly the events.event_table columns for one event (k = -4..+4; M2, M3, HARX_CI).
+    """Hand-built frame with exactly the events.event_table columns for one event (k = -4..+4; the six event models).
 
-    Does not import brent.events. filt_P_H and oos_pi_H only for M2/M3; oos=False leaves oos_pi_H and qlike NaN.
+    Does not import brent.events. filt_P_H and oos_pi_H only for M1-M3; oos=False leaves oos_pi_H and qlike NaN.
     holdout = event_week > C.TEST[1] on every row; iran = event not in C.NON_IRAN_EVENTS.
     """
     from brent import config as C
@@ -268,8 +268,8 @@ def toy_event_tbl(event_id="hormuz_2011", oos=True) -> pd.DataFrame:
     conflict = -6.0 + 0.3 * rng.standard_normal(len(ks)) + 0.8 * (ks >= 0)
     coop = -4.0 + 0.3 * rng.standard_normal(len(ks))
     parts = []
-    for m in ("M2", "M3", "HARX_CI"):
-        ms_model = m != "HARX_CI"
+    for m in ("M1", "M2", "M3", "HARX_C_log", "GARCHX_CO", "HAR_h"):
+        ms_model = m in ("M1", "M2", "M3")
         nan = np.full(len(ks), np.nan)
         parts.append(pd.DataFrame({
             "event_id": event_id, "iran": iran, "label": label, "event_date": ev_date, "event_week": ev_week,

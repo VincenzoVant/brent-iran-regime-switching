@@ -63,9 +63,9 @@ def test_toy_filt():
 
 def test_toy_event_tables():
     t = toy_event_tbl()
-    assert list(t.columns) == EVENT_TBL_COLS and len(t) == 27 and list(sorted(set(t["k"]))) == list(range(-4, 5))
-    assert set(t["model"]) == {"M2", "M3", "HARX_CI"} and t.loc[t.model == "HARX_CI", "filt_P_H"].isna().all()
-    assert t["oos_pi_H"].notna().sum() == 18 and not t["holdout"].any()
+    assert list(t.columns) == EVENT_TBL_COLS and len(t) == 54 and list(sorted(set(t["k"]))) == list(range(-4, 5))
+    assert set(t["model"]) == {"M1", "M2", "M3", "HARX_C_log", "GARCHX_CO", "HAR_h"} and t.loc[t.model == "HAR_h", "filt_P_H"].isna().all()
+    assert t["oos_pi_H"].notna().sum() == 27 and not t["holdout"].any()
     n = toy_event_tbl(oos=False)
     assert n["oos_pi_H"].isna().all() and n["qlike"].isna().all()
     a = toy_event_tbl_all()

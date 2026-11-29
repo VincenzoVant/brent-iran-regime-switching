@@ -29,10 +29,11 @@ def _toy_tbl(ids, oos=True):
     rows = []
     for i, ev in enumerate(ids):
         for k in range(-4, 5):
-            for m in ("M2", "M3", "HARX_CI"):
+            for m in ("M1", "M2", "M3", "HARX_C_log", "GARCHX_CO", "HAR_h"):
+                ms = m in ("M1", "M2", "M3")
                 rows.append(dict(event_id=ev, k=k, model=m, holdout=(ev == "hormuz_2026"),
-                                 filt_P_H=0.3 + 0.05 * k if m != "HARX_CI" else np.nan,
-                                 oos_pi_H=0.4 if (oos and m != "HARX_CI") else np.nan,
+                                 filt_P_H=0.3 + 0.05 * k if ms else np.nan,
+                                 oos_pi_H=0.4 if (oos and ms) else np.nan,
                                  qlike=0.5 if oos else np.nan, actual=10.0 + k,
                                  var_fc=9.0 if oos else np.nan, iran_conflict=-4.0, iran_coop=-4.5))
     return pd.DataFrame(rows)

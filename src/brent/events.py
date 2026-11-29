@@ -17,7 +17,8 @@ from brent import evaluate as E
 from brent import weekly
 
 WEEK = pd.Timedelta(days=7)
-EVENT_MODELS = ("M2", "M3", "HARX_CI")
+EVENT_MODELS = ("M1", "M2", "M3", "HARX_C_log", "GARCHX_CO", "HAR_h")   # regime models, final winner, GARCH-X + OVX, HAR
+MS_MODELS = ("M1", "M2", "M3")                                          # the only ones with P(H)
 TABLE_COLS = ["event_id", "iran", "label", "event_date", "event_week", "k", "week", "split", "holdout", "model",
               "filt_P_H", "oos_pi_H", "qlike", "measure", "iran_conflict", "iran_coop", "actual", "var_fc"]
 
@@ -49,7 +50,7 @@ def _indexed(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def event_table(events, panel, fc, filt, k: int = 4, measure: str = C.MAIN_RV) -> pd.DataFrame:
-    """Long table: one row per event x k (-k..+k) x model in (M2, M3, HARX_CI).
+    """Long table: one row per event x k (-k..+k) x model in EVENT_MODELS.
 
     events: tuples (id, date, label, ...). panel: weekly panel (`date`, `r`, `rv*`, iran_conflict, iran_coop).
     fc: forecasts (`date` = target week, `model`, `target`, `forecast`). filt: `date, model, xi_H`.
@@ -76,7 +77,7 @@ def event_table(events, panel, fc, filt, k: int = 4, measure: str = C.MAIN_RV) -
                 continue
             actual = pn.at[wk, measure] if measure in pn.columns else np.nan
             for m in EVENT_MODELS:
-                is_ms = m in ("M2", "M3")
+                is_ms = m in MS_MODELS
                 f_var = var.get((m, wk), np.nan)
                 rows.append({
                     "event_id": eid, "iran": eid not in non_iran, "label": label, "event_date": edate,

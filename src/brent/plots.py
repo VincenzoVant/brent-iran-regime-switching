@@ -44,6 +44,7 @@ COLORS = {
     "N": "#0072B2", "H": "#D55E00",                          # calm / turbulent regime
     "M1": "#7F7F7F", "M2": "#009E73", "M3": "#CC79A7", "M3tone": "#E8BBD3",
     "GARCH_t": "#E69F00", "HAR": "#56B4E9", "HAR_h": "#000000", "RW": "#999933",
+    "HARX_C_log": "#0072B2", "GARCHX_CO": "#D55E00",          # notebook 07: final winner, GARCH-X + OVX
 }
 SPLIT_DATE = pd.Timestamp("2026-01-01")                     # test | holdout boundary
 _EVENT_COLOR = "#B22222"
@@ -157,7 +158,8 @@ def placebo_hist(panels: dict, xlabel: str):
 # =====================================================================================
 
 NO_OOS_NOTE = "no OOS forecast: event in training window"
-_EV_MODELS = ("M2", "M3", "HARX_CI")
+_EV_MODELS = ("M1", "M2", "M3", "HARX_C_log", "GARCHX_CO", "HAR_h")   # same as events.EVENT_MODELS
+_EV_MS = ("M1", "M2", "M3")
 
 
 def _by_k(tbl, model, col) -> pd.Series:
@@ -191,7 +193,7 @@ def event_window_plot(event_id: str, tbl: pd.DataFrame):
     hold = len(t) > 0 and bool(t["holdout"].iloc[0])
     # 1: in-sample filtered P(H)
     ax = axes[0]
-    for m in ("M2", "M3"):
+    for m in _EV_MS:
         _line(ax, _by_k(t, m, "filt_P_H"), m)
     ax.set(title=event_id + (" (holdout, not in the test)" if hold else ""),
            ylabel="in-sample filtered P(H)", ylim=(-0.02, 1.02))
@@ -199,22 +201,22 @@ def event_window_plot(event_id: str, tbl: pd.DataFrame):
     # 2: OOS pi_H at the target week
     ax = axes[1]
     has = False
-    for m in ("M2", "M3"):
+    for m in _EV_MS:
         has |= _line(ax, _by_k(t, m, "oos_pi_H"), m)
     ax.set(ylabel="P(high vol in week k),\nforecast at end of week k-1", ylim=(-0.02, 1.02))
     if not has:
         _note(ax)
     # 3: actual RV and the variance forecasts, log scale
     ax = axes[2]
-    act = _by_k(t, "M2", "actual")
+    act = _by_k(t, "M3", "actual")
     if act.notna().any():
-        ax.plot(act.index, act.values, "k-o", lw=1.5, label="actual RV")
+        ax.fill_between(act.index, act.values, act.min() / 2, color="#d9d9d9", label="actual RV")   # grey area: what happened
     has = False
     for m in _EV_MODELS:
         has |= _line(ax, _by_k(t, m, "var_fc"), m)
     if act.notna().any() or has:
         ax.set_yscale("log")
-        ax.legend()
+        ax.legend(fontsize=7, ncol=2)
     ax.set(ylabel="weekly variance (log scale)")
     if not has:
         _note(ax)
@@ -224,7 +226,7 @@ def event_window_plot(event_id: str, tbl: pd.DataFrame):
     for m in _EV_MODELS:
         has |= _line(ax, _by_k(t, m, "qlike"), m)
     ax.set(ylabel="weekly QLIKE")
-    ax.legend() if has else _note(ax)
+    ax.legend(fontsize=7, ncol=2) if has else _note(ax)
     # 5: Iran news (same on every model row)
     ax = axes[4]
     base = t[t["model"] == t["model"].iloc[0]].set_index("k").sort_index() if len(t) else t
@@ -241,13 +243,13 @@ def event_window_plot(event_id: str, tbl: pd.DataFrame):
 
 
 def events_grid(tbl: pd.DataFrame):
-    """4 x 3 small panels, one per event: in-sample filtered P(H) of M2 and M3 against k."""
+    """4 x 3 small panels, one per event: in-sample filtered P(H) of M1, M2 and M3 against k."""
     setup_style()
     ids = list(dict.fromkeys(tbl["event_id"]))
     fig, axes = plt.subplots(4, 3, figsize=(11, 10), sharex=True, sharey=True)
     for ax, ev in zip(axes.ravel(), ids):
         t = tbl[tbl["event_id"] == ev]
-        for m in ("M2", "M3"):
+        for m in _EV_MS:
             _line(ax, _by_k(t, m, "filt_P_H"), m)
         ax.axvline(0, color=_EVENT_COLOR, ls=":", lw=1)
         ax.set_title(ev + (" (holdout, not in the test)" if bool(t["holdout"].iloc[0]) else ""), fontsize=8)
