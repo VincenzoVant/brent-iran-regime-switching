@@ -93,6 +93,9 @@ MAIN_RV = "rv_hourly"
 BENCHMARKS_MAIN = ("GARCH_t", "HAR", "RW", "HAR_h", "HARX_C", "HARX_CI", "GARCHX_C", "GARCHX_CI")
 LINEAR_MODELS = ("HAR", "HAR_h", "HARX_C", "HARX_CI", "GARCH_t", "GARCHX_C", "GARCHX_CI")  # best-linear pool
 X_CONTROLS = ("gpr", "vix")                 # news/fear regressors of HARX_C and GARCHX_C (+ IRAN_VAR in *_CI)
+X_CONTROLS_OVX = X_CONTROLS + ("ovx",)    # notebook 07: OVX added to the X models
+BENCHMARKS_TUNED = ("HAR_log", "HAR_h_log", "HARX_C_log", "HARX_CI_log", "HARX_CO", "HARX_CIO", "GARCHX_CO",
+                    "GARCHX_CIO", "HAR_hd", "EGARCH_t", "EGARCHX_C", "EGARCHX_CI")
 X_RV_COL = "rv_hourly"                      # "rv" only in the no-intraday fallback
 X_SAMPLE_START = HOURLY_SAMPLE_START        # SAMPLE_START in that fallback
 GARCHX_SCALE_WINDOW = STANDARDIZE_WINDOW_HOURLY

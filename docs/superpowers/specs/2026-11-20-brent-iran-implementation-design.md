@@ -22,6 +22,12 @@
   - (9) Near-separation counts as degenerate: `MAX_TVTP_COEF = 50`; a fit with any |TVTP coefficient| above it is degenerate under §8.4's rule (every fit).
   - (10) `CONTROLS_ONLY_NH = True`: the TVTP controls (gpr, vix, log_rv) enter only the calm→turbulent logit; their turbulent→calm coefficients are fixed at 0 (the turbulent→calm logit keeps its constant). Reason: with expanding windows the turbulent→calm logit was near-separated at 3 of 6 checked sample ends (|coef| 89–562); the restriction removes it everywhere at a log-likelihood cost of 2–5. RQ2's test (M3 vs M2, df 1) is unchanged in meaning; M2 vs M1 now has df 3. Supersedes the "both logits" wording of §7.1 for the controls.
   - (11) Hourly benchmarks start when their data allows, without look-ahead: HAR_h/HARX_* from 2013-09-06 (13 weeks of hourly history), GARCHX_* from 2015-06-05 (end of the scale window). Model comparisons in notebook 06 use common weeks.
+- **2026-11-28 (after the first evaluation of the 2019-2025 test period) [decided].** These five decisions were made after seeing the first test-period results (notebook 06), so they are not pre-specified. Notebooks were renumbered: new 07 fine-tuning, events is now 08, robustness is now 09.
+  - (12) Evaluate on the test period, the 2026 holdout, and both together (410 weeks). Test stays the headline. The Clark-West M3 vs M2 result is described as "borderline: p = 0.050 in test, 0.044 combined"; the combined figure was added after seeing the results and is never the headline.
+  - (13) Add a log-HAR (model log RV, convert back with exp(fit + s^2/2)) and Mincer-Zarnowitz recalibration as robustness. Every model also gets a log-volatility version (log-HAR for the 4 HAR models, EGARCH(-X) for the 3 GARCH models, Markov-switching on log RV for M1-M3), scored in its own section under the actual-variance tests, each with a short literature note.
+  - (14) The best model is chosen on the test period with a Model Confidence Set (Hansen, Lunde and Nason 2011) and checked on the 2026 holdout. There is no model choice on validation anymore: the "best linear model chosen on validation" step is removed, and notebook 09 reads `results/tables/best_original.csv` instead. Validation is used only to tune settings.
+  - (15) New notebook `07_finetuning.ipynb`: settings tuned on validation only, then locked, then 2019-2026 forecasts. It adds OVX to GARCH-X and HAR-X, a "last day" RV term in HAR_h, an M3 + GARCH-X forecast average (weight chosen on validation), MZ recalibration, log versions, and a "next week = this week" persistence baseline. It runs top to bottom with no stages and ends with the final Model Confidence Set over all models on test, the winner, and the holdout check.
+  - (16) Notebook 06 is reordered: (A) which model forecasts best, (B) regime vs linear models, (C) does Iran news help in all three families, (D) diagnostics, (E) regime-model extras. It ends with the best original model; notebook 07 names the final winner.
 - 2026-11-20: approved.
 
 ---
@@ -153,8 +159,9 @@ Brent-Iran Regime Switching/
 │   ├── 04_rq2_explain.ipynb
 │   ├── 05_oos_forecasts.ipynb
 │   ├── 06_evaluation.ipynb
-│   ├── 07_events.ipynb
-│   └── 08_robustness.ipynb
+│   ├── 07_finetuning.ipynb
+│   ├── 08_events.ipynb
+│   └── 09_robustness.ipynb
 ├── data/
 │   ├── raw/                  # frozen trimmed snapshots + manifest.csv  (committed)
 │   └── processed/            # weekly_panel.csv                         (committed)
@@ -263,7 +270,7 @@ Rules that keep this small and honest:
 
 Every fetch reads into memory, trims to the needed columns and window, and writes one small CSV to `data/raw/`. Each write appends a row to `data/raw/manifest.csv`: `file, source, url_or_table, fetched_at_utc, first_date, last_date, n_rows, sha256, bytes`. **[our call: documents the freeze and makes silent changes visible in git]**
 
-Window for daily sources: **2004-12-01 → 2026-11-06** (the first weekly return needs the Dec 31, 2004 close; a month of margin covers holidays). **Exception: Brent is fetched from 1987-05-20** (its first FRED observation), so the plan §16 fact check "largest weekly gain since 1987" runs on frozen local data in notebook 07; notebook 02 trims Brent to the panel window. **[our call]** Dukascopy hourly Brent starts at its first available bar (Nov 17, 2006) and ends at 2026-11-06 22:00 UTC (§6.8). No notebook after 01 touches the network.
+Window for daily sources: **2004-12-01 → 2026-11-06** (the first weekly return needs the Dec 31, 2004 close; a month of margin covers holidays). **Exception: Brent is fetched from 1987-05-20** (its first FRED observation), so the plan §16 fact check "largest weekly gain since 1987" runs on frozen local data in notebook 08; notebook 02 trims Brent to the panel window. **[our call]** Dukascopy hourly Brent starts at its first available bar (Nov 17, 2006) and ends at 2026-11-06 22:00 UTC (§6.8). No notebook after 01 touches the network.
 
 ### 6.1 Brent spot, VIX, OVX (FRED, no key)
 
@@ -468,7 +475,7 @@ Conventions for every notebook:
   1. `weekly.build_weekly_panel(raw)` (spec in §9.1).
   2. Data table: for `r, rv, log_rv, rv_hourly, log_rv_hourly, rv_gk, iran_gdelt, iran_conflict, iran_coop, iran_tone, iran_goldstein, gpr, vix, ovx, aigpr_iran`: N, mean, SD, min, max, AR(1) coefficient, ADF statistic and p-value (`statsmodels.tsa.stattools.adfuller`, constant, AIC lag choice). **[our call: ADF spec]**
   3. Time-series plots.
-  4. Apr 2013 level-shift check: plot `iran_gdelt` with a vertical line at the week ending Apr 5, 2013; report the mean of `iran_gdelt` 52 weeks before vs. after and a simple OLS on a post-2013 dummy (descriptive only). The dummy is carried to robustness (notebook 08).
+  4. Apr 2013 level-shift check: plot `iran_gdelt` with a vertical line at the week ending Apr 5, 2013; report the mean of `iran_gdelt` 52 weeks before vs. after and a simple OLS on a post-2013 dummy (descriptive only). The dummy is carried to robustness (notebook 09).
   5. Coverage: GDELT has a row for every calendar day, so a complete Sat–Fri week has `gdelt_days` = 7. Weeks with `gdelt_days` < 6 are listed and flagged (kept, not filled). **[our call]**
   6. Zero values: a week with 0 Iran articles (main or geo variant, conflict or cooperation) or an AI-GPR month ≤ 0 cannot be logged. `build_weekly_panel` **stops with an error** listing them; nothing is filled or offset (no ln(1 + x)). The team decides what to do.
   7. **Hourly vs. daily RV check (added Nov 23).** On `STANDARDIZE_WINDOW_HOURLY` (2007–2012): correlation of `rv_hourly` with `rv` (levels and logs), and the ratio mean(`rv_hourly`)/mean(`rv`). Repeat on 2013–2018 for information. Save these to `rv_measures_check.csv`. Figure `rv_hourly_vs_daily.png`: log-log scatter, plus both series over time. Spot (FRED, daily returns) and the futures CFD (hourly) can differ in level. **No rescaling [our call: the variance forecasts are scored against each measure as it is]**. If the 2007–2012 ratio is outside `RV_LEVEL_RATIO_BAND` = [0.8, 1.25], flag it to the team (the FirstRate cross-check of §4.3 becomes an option). Also: list weeks with `n_hours_week < MIN_HOURS_WEEK`, count weeks that contain a removed roll return, and report mean `rv_gk`/`rv_hourly` in those weeks vs. the others.
@@ -494,20 +501,20 @@ Conventions for every notebook:
 
 - **Purpose:** RQ2 in sample on **2005–2025**, supplement on **2005–2026**. Plan §3 RQ2, §6.1–6.2, §14.1.
 - **Inputs:** `weekly_panel.csv`, `config.PHI_SWITCHING`.
-- **Outputs:** `results/tables/rq2_coefficients.csv` (all transition coefficients for M2 and M3 in the deck's sign convention, SEs, z, p), `rq2_lr_tests.csv` (columns `test, model_restricted, model_full, lr_raw, stat, df, pvalue`; rows M2 vs M1, M3 vs M2, M3tone vs M2), `rq2_fit_summary.csv` (LL, AIC, BIC, durations), `rq1_tests_2005_2025.csv`, `rq2_m3tone.csv`, `harx_insample.csv`, `harx_ftest.csv` (columns `test, F, df_num, df_resid, n, pvalue`; rows `HARX_CI_vs_HARX_C`, `HARX_C_vs_HAR_h`), `garchx_insample.csv`; `results/fits/insample_filtered_2005_2026.csv` (date, model, xi_H filtered; used by notebook 07); figures `rq2_filtered_prob.png` (2005–2026, M1/M2/M3; same idea as deck slide 11, filtered not smoothed), `rq2_transition_probs.png` (fitted P(N→H) over time, M2 vs M3).
+- **Outputs:** `results/tables/rq2_coefficients.csv` (all transition coefficients for M2 and M3 in the deck's sign convention, SEs, z, p), `rq2_lr_tests.csv` (columns `test, model_restricted, model_full, lr_raw, stat, df, pvalue`; rows M2 vs M1, M3 vs M2, M3tone vs M2), `rq2_fit_summary.csv` (LL, AIC, BIC, durations), `rq1_tests_2005_2025.csv`, `rq2_m3tone.csv`, `harx_insample.csv`, `harx_ftest.csv` (columns `test, F, df_num, df_resid, n, pvalue`; rows `HARX_CI_vs_HARX_C`, `HARX_C_vs_HAR_h`), `garchx_insample.csv`; `results/fits/insample_filtered_2005_2026.csv` (date, model, xi_H filtered; used by notebook 08); figures `rq2_filtered_prob.png` (2005–2026, M1/M2/M3; same idea as deck slide 11, filtered not smoothed), `rq2_transition_probs.png` (fitted P(N→H) over time, M2 vs M3).
 - **Steps:**
   1. Fit M1, M2, M3 (constrained) on 2005–2025. Standardize TVTP regressors with 2005–2012 stats (§9.3).
   2. β = Iran's coefficient in P(N→H), SE from the numerical Hessian of the constrained log-likelihood (§8.4).
   3. LR tests with df = the difference in **free** parameters, computed by `insample.lr_test` from the two fits, never typed in. M3 vs M2: df = 1 under `constrained`, df = 2 under `iran_both_logits`. M2 vs M1: df = 6 (three controls in two logits). Report the joint LR and, separately, the N→H Iran coefficient β with its z-test (the two coincide only when df = 1).
   4. **RQ1 reported fit on 2005–2025** (plan §3): rerun the 1-vs-2 LR and BIC, the μ and φ equality tests, expected durations and weeks per regime on 2005–2025 → `rq1_tests_2005_2025.csv`. The bootstrap is optional here (only if time). φ stays frozen from 2005–2018 whatever these show.
   5. Supplement: refit all three on 2005–2026, same tables with suffix `_2026`, clearly labelled as a supplement.
-  6. Filtered probabilities for 2026 from the 2005–2025 parameters (filter run forward with fixed params; this is what notebook 07 uses for in-sample event plots).
+  6. Filtered probabilities for 2026 from the 2005–2025 parameters (filter run forward with fixed params; this is what notebook 08 uses for in-sample event plots).
   7. **M3-tone (added Nov 23) [decided].** Spec `M3tone`: M2 plus `iran_conflict` and `iran_coop` (`C.IRAN_TONE_VARS`) in the TVTP, **both restricted to the N→H logit** (same constraint idea as M3, both fixed to 0 in `p[1->0]`). It replaces `iran_gdelt`; it does not add to it. Fit on 2005–2025 with nesting start from M2 (both β = 0). Report:
      - β_conflict, β_coop (deck sign convention), SEs, z;
      - LR vs. M2 with df from free parameters (2 under `constrained`, 4 under `iran_both_logits`; computed by `lr_test`, never typed);
      - a Wald test of β_conflict = β_coop from `param_cov` (χ²(1)).
 
-     Interpretation (for the markdown cell): the Wald test asks whether **the tone of coverage matters beyond its amount**. Equal coefficients mean only the volume of Iran news matters. Good news can also raise volatility (e.g. the 2015 nuclear deal moved supply expectations), so a positive β_coop is not a contradiction. Also compare LL and BIC of M3tone vs. M3 (non-nested, descriptive). OOS for M3tone only in notebook 08, if time. Outputs `rq2_m3tone.csv`.
+     Interpretation (for the markdown cell): the Wald test asks whether **the tone of coverage matters beyond its amount**. Equal coefficients mean only the volume of Iran news matters. Good news can also raise volatility (e.g. the 2015 nuclear deal moved supply expectations), so a positive β_coop is not a contradiction. Also compare LL and BIC of M3tone vs. M3 (non-nested, descriptive). OOS for M3tone only in notebook 09, if time. Outputs `rq2_m3tone.csv`.
   8. **Extra linear news models in sample (added Nov 23).** On the hourly sample (`HOURLY_SAMPLE_START` → 2025-12-26):
      - `HAR_h`, `HARX_C`, `HARX_CI` by OLS (`benchmarks.harx_insample`): coefficients, Newey-West SEs (4 lags), the F-test of HARX_CI vs. HARX_C, adjusted R².
      - `GARCH_t` (same custom likelihood with no regressors), `GARCHX_C`, `GARCHX_CI` (`benchmarks.garchx_fit`): γ's, SEs, LL, and LRs. For GARCHX_C vs. GARCH_t, the p-value is chi-bar-squared with k = 3; for GARCHX_CI vs. GARCHX_C it is 50:50 χ²₀/χ²₁, because γ = 0 is on the boundary (`insample.chibar_pvalue`).
@@ -552,7 +559,7 @@ Conventions for every notebook:
 - **Multiple comparisons [our call].** The headline remains M3 vs M2 on `rv_hourly` (pre-specified). The comparisons with extra models are labelled secondary in every table (`family` column: `main`, `benchmark`, `extra`), and no p-value is adjusted. The markdown states how many tests were run.
 - **Checks:** forecasts and actuals aligned on target date; no NaN losses for any measure in 2013–2026; DM/CW/GW reproduce the toy cases in `tests/test_evaluate.py`; cumulative-loss series ends at the sum of per-week differences.
 
-### 7.7 `07_events.ipynb`
+### 7.7 `08_events.ipynb`
 
 - **Purpose:** event case studies, plan §9; fact checks, plan §16.
 - **Inputs:** `weekly_panel.csv`, `data/raw/brent_daily.csv` (1987+, for fact checks), `data/raw/brent_intraday_daily.csv` (optional, for intraday highs), `forecasts_main.csv`, `insample_filtered_2005_2026.csv`, `config.EVENTS`, `config.NON_IRAN_EVENTS`.
@@ -571,7 +578,7 @@ Conventions for every notebook:
   4. Fact checks for the report (plan §16; the deck is not compared, it was a feasibility pitch): Brent Feb 27 → 2026 peak and its date; the week-to-Mar-6, 2026 weekly change and its rank among all Friday-to-Friday changes since 1987, from the frozen `brent_daily.csv` (starts 1987-05-20; same week rules as the panel); the reaction move and 5-day move for every event in `config.EVENTS` (spot series). Where helpful, the Dukascopy daily `high` (`brent_intraday_daily.csv`) gives the intraday futures-CFD peak next to the spot close (e.g. the 2026 peak). It is labelled as a different instrument, never mixed into the spot numbers. No network access.
 - **Checks:** every event week exists in the panel; holdout event marked "holdout, not in the test" in every output.
 
-### 7.8 `08_robustness.ipynb`
+### 7.8 `09_robustness.ipynb`
 
 - **Purpose:** plan §10 in its priority order (§12), plus the post-2013 GDELT dummy (§4.3). Each section has its own `FORCE_<check>` flag and saves its own outputs, so a half-finished notebook still yields completed checks.
 - **In-sample runs use 2005–2025; OOS runs reuse `oos.run_oos` with `run_id=<check>` and are evaluated with the same `evaluate` functions as notebook 06.** **[our call: which checks are in-sample vs. OOS, see table]**
@@ -592,7 +599,7 @@ Conventions for every notebook:
 | 9 | **Placebo for HARX_CI** (added Nov 23): circular shifts of `iran_gdelt`, same offsets rule as #1 | 200 shifts: in-sample gain LR = n·ln(SSR_C / SSR_CI) vs. the actual | 200 shifts (OLS is cheap): QLIKE gain HARX_C − HARX_CI vs `rv_hourly`, targets 2019–2025 | `placebo_harx.csv`, `placebo_harx_hist.png` |
 | E1 | **Optional extension: Markov-switching HAR** (added Nov 23), spec below. **First to cut** | LR MSHAR_CI vs MSHAR_C, β | run `mshar` (if time) | `ext_mshar_*.csv` |
 
-- **Order of work in notebook 08 [our call]:**
+- **Order of work in notebook 09 [our call]:**
   1. placebo #1 (in-sample);
   2. HARX placebo #9 (minutes);
   3. hourly control #7 (in-sample);
@@ -615,7 +622,7 @@ Conventions for every notebook:
 
 - **Placebo details [our call]:** shifts drawn uniformly from offsets at least 52 weeks away from 0 (mod the sample length), seed `C.SEED`. Shifts wrap within **2005–2025 only**, so 2026 values never enter (plan §5: 2026 never used to choose anything). OOS placebos are evaluated on 2019–2025 only. The HARX placebo (#9) wraps within `HOURLY_SAMPLE_START` → 2025-12-26 (its estimation sample) and reuses the same 200 offsets for the in-sample and OOS gains; HARX_C's forecasts do not depend on Iran, so they are computed once.
 - **Iran-in-the-mean [our call]:** common (non-switching) coefficient on M3, using `switching_exog=[PHI_SWITCHING, False]`; one parameter, one test.
-- **Extra outputs of notebook 08 (Plan 3):** `results/tables/rob_status.csv` (one row per check: `done`, `cut`, `in_sample_only`, `failed`; feeds the limitations table), `rob_fit_health.csv` (per run and model: convergence share, non-converged, degenerate and `refit_from_scratch` counts, median seconds), `handoff_numbers.csv` (`name, value, source_file, note`, built from the tables, no hand-typed numbers). Notebook 07 writes `results/tables/deck_fact_checks.csv` (computed facts only; no deck claims are compared).
+- **Extra outputs of notebook 09 (Plan 3):** `results/tables/rob_status.csv` (one row per check: `done`, `cut`, `in_sample_only`, `failed`; feeds the limitations table), `rob_fit_health.csv` (per run and model: convergence share, non-converged, degenerate and `refit_from_scratch` counts, median seconds), `handoff_numbers.csv` (`name, value, source_file, note`, built from the tables, no hand-typed numbers). Notebook 08 writes `results/tables/deck_fact_checks.csv` (computed facts only; no deck claims are compared).
 - **Runtime:** in-sample placebo ≈ 200 × 5–10 s ≈ 20–35 min. Each extra OOS run ≈ 0.5–1.5 h. OOS placebo ≈ 20 × 365 origins × 4 s ≈ 8 h (only with spare time; parallelizable with `joblib` across shifts). HARX placebo ≈ 200 × 365 OLS fits, a few minutes. E1 in sample ≈ minutes; E1 OOS ≈ 1 h (estimate).
 - **Checks:** each robustness run's fitlog convergence printed; the placebo's actual-data LR equals notebook 04's LR (same code path); the HARX placebo's unshifted gain equals notebook 04's HARX_CI vs HARX_C numbers and notebook 06's QLIKE difference on 2019–2025.
 
@@ -1180,7 +1187,7 @@ Verification beyond tests (in notebooks):
 - Notebook 01 verifies the Dukascopy API, first date, terms and roll candidates on the real feed; notebook 02 checks the hourly vs. daily RV level (§7.2 step 7).
 - Notebook 03 repeats the forecaster check on real data.
 - Notebook 05 checks forecast alignment, nesting of LLs per week (incl. GARCHX_CI ≥ GARCHX_C ≥ GARCH-t-on-the-same-sample at the first origin) and the resume identity.
-- Notebook 08's placebo uses notebook 04's code path; the unshifted LR must equal notebook 04's.
+- Notebook 09's placebo uses notebook 04's code path; the unshifted LR must equal notebook 04's.
 - **Reproducibility check** (plan §12, Fri Dec 4): fresh clone → `uv sync` → `uv run pytest` → (only if `INTRADAY_REDISTRIBUTE` is False: `uv sync --group intraday` and notebook 01's Dukascopy cell) → restart-and-run-all notebooks 02 → 08 with `FORCE` flags off (05 and 08 load committed outputs) → `git diff` shows no changes to committed tables. Optionally rerun 05 in full overnight and confirm identical forecasts (seeds make this exact).
 - Before trusting AI-written module code, the builder reads it (the `verify-ai-code` habit).
 
@@ -1311,7 +1318,7 @@ These came up while turning the plan into an implementation. A review on Nov 20 
 | 18 | §6.4 | The runtime estimate ("well under an hour") counts single fits only. | Interim choice accepted: timing stage, restart schedule, cut list; OOS placebo ≈ 8 h (365 origins). |
 | 19 | §2, §6.3 | MS and GARCH forecast E[r(t+1)²]; HAR forecasts RV directly. They match in expectation only if daily returns are serially uncorrelated. | Interim choice accepted: GARCH uses h + μ²; MZ results read with this in mind. |
 | 20 | Deck slide 4 vs plan §3 / deck slide 7 | Slide 4 lists DM for M3 vs M2; the plan uses CW + GW for M3 vs M2 and DM for the others. | **Resolved:** report DM, CW and GW for M3 vs M2 (covers both), with the nested-model caveat on DM and GW (§7.6). |
-| 21 | §16 | "Largest weekly gain since 1987" needs Brent back to 1987. | **Resolved:** notebook 01 fetches Brent from 1987-05-20 into the frozen `brent_daily.csv` (≈ 250 KB); notebook 07 uses local data only. |
+| 21 | §16 | "Largest weekly gain since 1987" needs Brent back to 1987. | **Resolved:** notebook 01 fetches Brent from 1987-05-20 into the frozen `brent_daily.csv` (≈ 250 KB); notebook 08 uses local data only. |
 
 **Plan wording to update when convenient** (the plan stays the research record; these edits only bring it in line with the resolutions):
 - §7, Validation row: replace "φ switching or not" with "search settings, fit thresholds and the M3 variant (φ is decided by RQ1, §14.4)".

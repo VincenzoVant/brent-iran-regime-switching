@@ -373,3 +373,13 @@ def test_torn_last_line_is_not_a_completed_origin(env):
     for x, y in zip(a[:2], b[:2]):
         pd.testing.assert_frame_equal(x.drop(columns="run", errors="ignore"), y.drop(columns="run", errors="ignore"),
                                       check_exact=True)
+
+
+def test_mslog_models_run_in_oos_with_var_and_phigh_only(env):
+    p, specs, _, _ = env
+    logs = ms.make_mslog_specs()
+    oos.run_oos(p, "tlog", specs[:1] + [logs["M1_log"], logs["M2_log"]], benchmarks=("RW",), origins=ORIG)
+    f, _, log = oos.assemble("tlog")
+    g = f[f["model"] == "M2_log"]
+    assert set(g["target"]) == {"var", "p_high"} and (g.loc[g["target"] == "var", "forecast"] > 0).all()
+    assert len(log[log["model"] == "M2_log"]) == 3

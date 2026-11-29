@@ -82,17 +82,18 @@ def _z(P: pd.DataFrame, vars, stats: pd.DataFrame) -> pd.DataFrame:
 
 
 def build_design(panel: pd.DataFrame, spec: MSSpec, end) -> Design:
-    """Design for an MS-AR spec with data up to the origin `end`."""
+    """Design for an MS-AR spec (kind "mslog": on log RV) with data up to the origin `end`."""
     if spec.kind == "mshar":
         raise NotImplementedError("E1 is built in Plan 3")
     P = _indexed(panel, end)
     tv, mx = tuple(spec.tvtp_vars), tuple(spec.mean_exog)
-    _check_nan(P, ["r", *tv, *mx], spec.start)
+    ycol, lagname = ("log_rv", "y_lag") if spec.kind == "mslog" else ("r", "r_lag")   # mslog models log RV
+    _check_nan(P, [ycol, *tv, *mx], spec.start)
     P = P.loc[pd.Timestamp(spec.start):]
     stat_vars = list(dict.fromkeys([*tv, *mx]))
     stats = standardization_stats(panel, stat_vars, spec.std_window)
     zs = _z(P, stat_vars, stats)
-    lagged = pd.DataFrame({"r_lag": P["r"], **{v: zs[v] for v in mx}}).shift(1)
+    lagged = pd.DataFrame({lagname: P[ycol], **{v: zs[v] for v in mx}}).shift(1)
     lagged_z = zs[list(tv)].shift(1)
     dates = P.index[1:]
     X = lagged.loc[dates]
@@ -102,8 +103,8 @@ def build_design(panel: pd.DataFrame, spec: MSSpec, end) -> Design:
         Z = lagged_z.loc[dates].copy()
         Z.insert(0, "const", 1.0)
         z_next = pd.concat([pd.Series({"const": 1.0}), zs[list(tv)].iloc[-1]])
-    x_next = pd.Series({"r_lag": P["r"].iloc[-1], **{v: zs[v].iloc[-1] for v in mx}})
-    return Design(dates=dates, y=P["r"].loc[dates], X=X, Z=Z, x_next=x_next, z_next=z_next,
+    x_next = pd.Series({lagname: P[ycol].iloc[-1], **{v: zs[v].iloc[-1] for v in mx}})
+    return Design(dates=dates, y=P[ycol].loc[dates], X=X, Z=Z, x_next=x_next, z_next=z_next,
                   origin=P.index[-1], std_stats=stats)
 
 

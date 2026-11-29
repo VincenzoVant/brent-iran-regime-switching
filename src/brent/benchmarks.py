@@ -17,11 +17,12 @@ from statsmodels.tools.numdiff import approx_hess3
 
 from brent import config as C
 from brent import design as D
+from brent.paths import RAW
 
 
 def _names(cols, x_vars) -> list[str]:
     """Design columns -> readable coefficient names."""
-    out = {"const": "b0", "rv_1": "b_rv1", "rv_4": "b_rv4", "rv_13": "b_rv13"}
+    out = {"const": "b0", "rv_1": "b_rv1", "rv_4": "b_rv4", "rv_13": "b_rv13", "rv_lastday": "b_rvlast"}
     out.update({v: f"c_{v}" for v in x_vars})
     return [out[c] for c in cols]
 
@@ -33,11 +34,23 @@ def harx_ols(panel, end, rv_col="rv", x_vars=(), start=None):
     return sm.OLS(y.values, X.values).fit()
 
 
-def harx_forecast(panel, end, rv_col="rv", x_vars=(), start=None) -> dict:
-    """One-week-ahead variance forecast, floored at RV_FLOOR_FRAC x min(rv_col) over TRAIN within [start, end]."""
+def harx_forecast(panel, end, rv_col="rv", x_vars=(), start=None, last_day=False) -> dict:
+    """One-week-ahead variance forecast, floored at RV_FLOOR_FRAC x min(rv_col) over TRAIN within [start, end].
+
+    last_day=True adds the lagged rv_lastday column of the panel as an extra regressor (HAR_hd).
+    """
     x_vars = tuple(x_vars)
     start = C.SAMPLE_START if start is None else start
-    X, y, xn = D.har_design(panel, end, rv_col=rv_col, x_vars=x_vars, start=start)
+    win = C.OVX_STD_WINDOW if "ovx" in x_vars else None      # OVX only exists from 2007-05
+    X, y, xn = D.har_design(panel, end, rv_col=rv_col, x_vars=x_vars, start=start, std_window=win)
+    if last_day:
+        if "rv_lastday" not in panel.columns:
+            raise ValueError("HAR_hd needs the rv_lastday column: run add_last_day_rv(panel) first")
+        ld = panel.assign(date=pd.to_datetime(panel["date"])).set_index("date")["rv_lastday"]
+        X["rv_lastday"] = ld.reindex(X.index - pd.Timedelta(days=7)).values   # last week's last day
+        xn["rv_lastday"] = ld.loc[pd.Timestamp(end)]
+        if X["rv_lastday"].isna().any() or np.isnan(xn["rv_lastday"]):
+            raise ValueError("rv_lastday has missing values inside the HAR_hd sample")
     b = np.linalg.lstsq(X.values, y.values, rcond=None)[0]
     d = pd.to_datetime(panel["date"])
     win = C.TRAIN if rv_col == "rv" else C.STANDARDIZE_WINDOW_HOURLY
@@ -50,6 +63,30 @@ def harx_forecast(panel, end, rv_col="rv", x_vars=(), start=None) -> dict:
     raw = float(xn[list(X.columns)].values @ b)
     return {"var_fc": max(raw, floor), "floored": raw < floor,
             "params": pd.Series(b, index=_names(X.columns, x_vars))}
+
+
+def harx_log_forecast(panel, end, rv_col="rv", x_vars=(), start=None) -> dict:
+    """Log-HAR(-X): same design on log RV; forecast = exp(fitted + s2/2), s2 = residual variance."""
+    x_vars = tuple(x_vars)
+    start = C.SAMPLE_START if start is None else start
+    lp = panel.assign(lrv=np.log(panel[rv_col]))
+    X, y, xn = D.har_design(lp, end, rv_col="lrv", x_vars=x_vars, start=start)
+    b = np.linalg.lstsq(X.values, y.values, rcond=None)[0]
+    e = y.values - X.values @ b
+    s2 = float(e @ e / (len(y) - X.shape[1]))
+    fit = float(xn[list(X.columns)].values @ b)
+    return {"var_fc": float(np.exp(fit + s2 / 2)), "floored": False, "s2": s2,
+            "params": pd.Series(b, index=_names(X.columns, x_vars))}
+
+
+def add_last_day_rv(panel) -> pd.DataFrame:
+    """Add rv_lastday: intraday RV of the last trading day of each Saturday-Friday week (same units as rv_hourly)."""
+    d = pd.read_csv(RAW / "brent_intraday_daily.csv", parse_dates=["date"]).sort_values("date")
+    d["week"] = d["date"] + pd.to_timedelta((4 - d["date"].dt.day_of_week) % 7, unit="D")
+    last = d.groupby("week")["rv_intraday"].last()
+    out = panel.copy()
+    out["rv_lastday"] = pd.to_datetime(out["date"]).map(last)
+    return out
 
 
 def har_forecast(panel, end) -> dict:
@@ -232,6 +269,72 @@ def garchx_simulate(params: pd.Series, X: pd.DataFrame, seed: int) -> pd.Series:
     return pd.Series(r, index=X.index)
 
 
+def _abs_z_mean(nu):
+    """E|z| for a unit-variance Student-t."""
+    return 2 * np.sqrt(nu - 2) * np.exp(gammaln((nu + 1) / 2) - gammaln(nu / 2)) / (np.sqrt(np.pi) * (nu - 1))
+
+
+def _egarch_logh(theta, r, X, lh1):
+    """EGARCH-t log-variance path; theta = [mu, omega, alpha, gamma, beta, deltas, nu]."""
+    mu, om, al, ga, be = theta[:5]
+    nu = theta[-1]
+    d = theta[5:-1]
+    ez = _abs_z_mean(nu)
+    xd = X @ d if len(d) else np.zeros(len(r))
+    lh = np.empty(len(r))
+    lh[0] = lh1
+    for t in range(1, len(r)):
+        z = (r[t - 1] - mu) * np.exp(-0.5 * lh[t - 1])
+        lh[t] = min(max(om + al * (abs(z) - ez) + ga * z + be * lh[t - 1] + xd[t], -25.0), 25.0)
+    return lh
+
+
+def egarch_loglike(theta, r, X, lh1) -> float:
+    """Student-t (unit variance) EGARCH-X log-likelihood."""
+    nu = theta[-1]
+    lh = _egarch_logh(theta, r, X, lh1)
+    e2 = (r - theta[0]) ** 2
+    ll = (gammaln((nu + 1) / 2) - gammaln(nu / 2) - 0.5 * np.log(np.pi * (nu - 2)) - 0.5 * lh
+          - (nu + 1) / 2 * np.log1p(e2 / (np.exp(lh) * (nu - 2))))
+    return float(np.sum(ll)) if np.all(np.isfinite(ll)) else -1e10
+
+
+def _egarch_fit(r, Xv, lh1, th0):
+    k = Xv.shape[1]
+    bounds = [(None, None), (-5, 5), (-2, 2), (-2, 2), (-0.999, 0.999), *[(-2, 2)] * k, (2.05, 100)]
+    with np.errstate(all="ignore"):
+        return minimize(lambda th: -egarch_loglike(th, r, Xv, lh1), th0, method="L-BFGS-B", bounds=bounds)
+
+
+def egarch_forecast(r, X=None, x_next=None, start_params=None) -> dict:
+    """Fit EGARCH(1,1)-t (optional X columns, already in logs) and forecast; var_fc = h(T+1) + mu^2.
+
+    X is standardized inside (x_next the same way) so the delta bounds mean the same thing for every column.
+    """
+    r = np.asarray(r, float)
+    k = 0 if X is None else X.shape[1]
+    Xv = np.zeros((len(r), 0))
+    if k:
+        X = np.asarray(X, float)
+        m, s = X.mean(0), X.std(0)
+        Xv, x_next = (X - m) / s, (np.asarray(x_next, float) - m) / s
+    names = ["mu", "omega", "alpha", "gamma", "beta", *[f"delta_{i}" for i in range(k)], "nu"]
+    lh1 = float(np.log(r.var()))
+    starts = [np.array([r.mean(), 0.0, 0.1, -0.02, 0.9, *[0.0] * k, 8.0])]
+    if start_params is not None:
+        starts.append(np.asarray(start_params[names], float))
+    best = min((_egarch_fit(r, Xv, lh1, t0) for t0 in starts), key=lambda res: res.fun)
+    th = best.x
+    lh = _egarch_logh(th, r, Xv, lh1)
+    mu, om, al, ga, be = th[:5]
+    nu = th[-1]
+    z = (r[-1] - mu) * np.exp(-0.5 * lh[-1])
+    ez = _abs_z_mean(nu)
+    nxt = om + al * (abs(z) - ez) + ga * z + be * lh[-1] + (float(x_next @ th[5:-1]) if k else 0.0)
+    return {"var_fc": float(np.exp(min(nxt, 25.0))) + mu ** 2, "mean_fc": float(mu),
+            "params": pd.Series(th, index=names), "converged": bool(best.success), "loglike": -float(best.fun)}
+
+
 def rw_forecast() -> float:
     """Random-walk (zero-mean) return forecast."""
     return 0.0
@@ -246,23 +349,43 @@ def model_forecast(name, panel, end, state) -> dict:
            "HAR_h": (C.X_RV_COL, (), C.X_SAMPLE_START),
            "HARX_C": (C.X_RV_COL, tuple(C.X_CONTROLS), C.X_SAMPLE_START),
            "HARX_CI": (C.X_RV_COL, tuple(C.X_CONTROLS) + (iran,), C.X_SAMPLE_START)}
-    if name in har:
+    ctl = tuple(C.X_CONTROLS)
+    har.update({"HAR_hd": (C.X_RV_COL, (), C.X_SAMPLE_START),
+                "HARX_CO": (C.X_RV_COL, tuple(C.X_CONTROLS_OVX), C.X_SAMPLE_START),
+                "HARX_CIO": (C.X_RV_COL, tuple(C.X_CONTROLS_OVX) + (iran,), C.X_SAMPLE_START)})
+    log_har = {"HAR_log": "HAR", "HAR_h_log": "HAR_h", "HARX_C_log": "HARX_C", "HARX_CI_log": "HARX_CI"}
+    if name in log_har:
+        rv_col, xv, start = har[log_har[name]]
+        out = harx_log_forecast(panel, end, rv_col, xv, start)
+        out.update(converged=True, loglike=np.nan, n_warnings=0)
+    elif name in har:
         rv_col, xv, start = har[name]
-        out = harx_forecast(panel, end, rv_col, xv, start)
+        out = harx_forecast(panel, end, rv_col, xv, start, last_day=(name == "HAR_hd"))
         out.update(converged=True, loglike=np.nan, n_warnings=0)
     elif name == "GARCH_t":
         d = pd.to_datetime(panel["date"])
         out = garch_t_forecast(panel.loc[d <= end, "r"].values, state.get("GARCH_t"))
         state["GARCH_t"] = out["params"]
         out["floored"] = False
-    elif name in ("GARCHX_C", "GARCHX_CI"):
-        xv = tuple(C.X_CONTROLS) + ((iran,) if name == "GARCHX_CI" else ())
+    elif name in ("GARCHX_C", "GARCHX_CI", "GARCHX_CO", "GARCHX_CIO"):
+        xv = tuple(C.X_CONTROLS_OVX if name.endswith("O") else C.X_CONTROLS) + ((iran,) if "CI" in name else ())
         r, X, x_next = D.garchx_design(panel, end, xv)
         fit = garchx_fit(r, X, state.get(name))
         state[name] = fit.params
         out = garchx_forecast(fit, r, x_next)
         out.update(mean_fc=float(fit.params["mu"]), params=fit.params, converged=fit.converged,
                    loglike=fit.loglike, floored=False, n_warnings=fit.n_warnings)
+    elif name == "EGARCH_t":
+        d = pd.to_datetime(panel["date"])
+        out = egarch_forecast(panel.loc[d <= end, "r"].values, start_params=state.get(name))
+        state[name] = out["params"]
+        out.update(floored=False, n_warnings=0)
+    elif name in ("EGARCHX_C", "EGARCHX_CI"):
+        xv = ctl + ((iran,) if name == "EGARCHX_CI" else ())
+        r, X, x_next = D.garchx_design(panel, end, xv)
+        out = egarch_forecast(r.values, np.log(X.values), np.log(x_next.values.astype(float)), state.get(name))
+        state[name] = out["params"]
+        out.update(floored=False, n_warnings=0)
     elif name == "RW":
         out = {"mean_fc": rw_forecast(), "params": pd.Series(dtype=float), "converged": True,
                "loglike": np.nan, "floored": False, "n_warnings": 0}

@@ -34,3 +34,8 @@ results/checkpoints/
 # rebuild with notebook 01, section 5 (uv sync --group intraday)
 data/raw/brent_intraday_daily.csv
 data/raw/brent_intraday_removed.csv
+
+# Notebook 06 dev mode (fake forecasts): never reported, never committed (Plan 3, Task 1)
+results/tables/dev_*
+results/figures/dev_*
+results/forecasts/forecasts_fake.csv

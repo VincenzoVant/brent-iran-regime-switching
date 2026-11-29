@@ -1,5 +1,6 @@
 """In-sample tests and fits: LR, Wald, parametric bootstrap, model ladder, coefficient tables (spec §8.9)."""
 
+from dataclasses import replace
 from math import comb
 from types import SimpleNamespace
 
@@ -65,6 +66,79 @@ def circular_shift(series: pd.Series, k: int, window: tuple[str, str]) -> pd.Ser
     m = (series.index >= pd.Timestamp(window[0])) & (series.index <= pd.Timestamp(window[1]))
     out.iloc[np.flatnonzero(m)] = np.roll(series.values[m], k)
     return out
+
+
+def placebo_offsets(n_shifts: int, seed: int, n_weeks: int, min_shift: int = C.PLACEBO_MIN_SHIFT) -> np.ndarray:
+    """Distinct shifts drawn uniformly from [min_shift, n_weeks - min_shift] (>= min_shift weeks from 0 both ways)."""
+    pool = np.arange(min_shift, n_weeks - min_shift + 1)
+    if n_shifts > len(pool):
+        raise ValueError(f"{n_shifts} shifts requested but only {len(pool)} offsets in [{min_shift}, "
+                         f"{n_weeks - min_shift}]")
+    return np.random.default_rng(seed).choice(pool, size=n_shifts, replace=False)
+
+
+def _with_shifted(panel: pd.DataFrame, col: str, k: int, window) -> pd.DataFrame:
+    """Copy of the panel with `col` rolled by k weeks inside `window` (original values outside)."""
+    out = panel.copy()
+    s = pd.Series(out[col].to_numpy(), index=pd.DatetimeIndex(pd.to_datetime(out["date"])))
+    out[col] = circular_shift(s, int(k), window).to_numpy()
+    return out
+
+
+def _n_weeks(panel: pd.DataFrame, window) -> int:
+    """Number of panel weeks inside the window."""
+    d = pd.to_datetime(panel["date"])
+    return int(((d >= pd.Timestamp(window[0])) & (d <= pd.Timestamp(window[1]))).sum())
+
+
+def placebo_fit(panel, m2, k: int, window: tuple[str, str], seed: int) -> float:
+    """Log-likelihood of M3 with iran_gdelt rolled by k weeks inside `window` (k = 0: the actual M3 fit).
+
+    M3 = m2's spec plus iran_gdelt (N->H only if C.M3_VARIANT == "constrained"), fitted on end = window[1] with
+    a fresh search plus the nesting start from m2 (same call as fit_ladder, so k = 0 reproduces notebook 04).
+    """
+    spec = ms.with_iran(replace(m2.spec, iran_only_NH=C.M3_VARIANT == "constrained"), (C.IRAN_VAR,), "M3")
+    p = _with_shifted(panel, C.IRAN_VAR, k, window)
+    design = D.build_design(p, spec, window[1])
+    model = ms.make_model(design, spec)
+    fit = ms.fit_ms(design, spec, start_params=None, search_reps=C.SEARCH_REPS_FIRST, n_restarts=C.N_RESTARTS,
+                    seed=seed, extra_starts=(ms.nest_start(m2, model, spec),))
+    return float(fit.loglike)
+
+
+def placebo_lr(panel, n_shifts: int, seed: int, window: tuple[str, str] = ("2005-01-07", "2025-12-26")
+               ) -> pd.DataFrame:
+    """In-sample placebo: lr_raw = 2 (ll_M3(shifted Iran) - ll_M2) for n_shifts circular shifts inside `window`.
+
+    M2 is fitted once on end = window[1] (M1 -> M2 nesting, as fit_ladder with n_restarts = C.N_RESTARTS);
+    the i-th shift uses seed + i, so a rerun is exact. Compare lr_raw with the actual (k = 0) raw LR.
+    """
+    specs = ms.make_specs(C.PHI_SWITCHING, C.M3_VARIANT)
+    m1 = _nested_fit(panel, window[1], specs["M1"], None, C.N_RESTARTS)
+    m2 = _nested_fit(panel, window[1], specs["M2"], m1, C.N_RESTARTS)
+    ks = placebo_offsets(n_shifts, seed, _n_weeks(panel, window))
+    rows = []
+    for i, k in enumerate(ks):
+        ll = placebo_fit(panel, m2, int(k), window, seed + i)
+        rows.append({"k": int(k), "ll_m3": ll, "lr_raw": 2.0 * (ll - m2.loglike)})
+    return pd.DataFrame(rows, columns=["k", "ll_m3", "lr_raw"])
+
+
+def placebo_harx(panel, n_shifts: int, seed: int, window=(C.HOURLY_SAMPLE_START, "2025-12-26"),
+                 oos_targets=("2019-01-04", "2025-12-26")) -> pd.DataFrame:
+    """HARX_CI placebo: in-sample LR gain and OOS QLIKE gain with iran_gdelt rolled inside `window`.
+
+    The same offsets serve both gains; HARX_C (no Iran) is computed once through a shared cache.
+    """
+    from brent import robustness as R                    # inside: robustness imports insample
+
+    ks = placebo_offsets(n_shifts, seed, _n_weeks(panel, window))
+    cache: dict = {}
+    rows = []
+    for k in ks:
+        g = R.harx_gain(_with_shifted(panel, C.IRAN_VAR, int(k), window), C.IRAN_VAR, window, oos_targets, cache)
+        rows.append({"k": int(k), "lr_insample": g["lr_insample"], "qlike_gain_oos": g["qlike_gain_oos"]})
+    return pd.DataFrame(rows, columns=["k", "lr_insample", "qlike_gain_oos"])
 
 
 def _sm_name(model, readable: str) -> str:

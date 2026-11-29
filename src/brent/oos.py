@@ -44,9 +44,9 @@ FITLOG_COLS = ["origin", "model", "settings_hash", "loglike", "converged", "n_re
                "refit_from_scratch", "degenerate", "nesting_ok", "seconds", "sigma2_N", "sigma2_H", "dur_N",
                "dur_H", "xi_H_origin", "har_floored", "restart_reason", "ll_gain_from_restart", "n_warnings",
                "at_cap"]
-HAR_HOURLY = ("HAR_h", "HARX_C", "HARX_CI")
-GARCHX = ("GARCHX_C", "GARCHX_CI")
-VAR_ONLY = ("GARCH_t", "HAR", "HAR_h", "HARX_C", "HARX_CI", "GARCHX_C", "GARCHX_CI")
+HAR_HOURLY = ("HAR_h", "HARX_C", "HARX_CI", "HAR_h_log", "HARX_C_log", "HARX_CI_log", "HARX_CO", "HARX_CIO", "HAR_hd")
+GARCHX = ("GARCHX_C", "GARCHX_CI", "GARCHX_CO", "GARCHX_CIO", "EGARCHX_C", "EGARCHX_CI")
+VAR_ONLY = ("GARCH_t", "HAR", "HAR_h", "HARX_C", "HARX_CI", "GARCHX_C", "GARCHX_CI") + tuple(C.BENCHMARKS_TUNED)
 
 
 def origins(start_target: str, end_target: str) -> list[pd.Timestamp]:
@@ -96,6 +96,16 @@ def settings_hash(ms_specs, benchmarks, iran_var) -> str:
     return hashlib.sha256(blob.encode()).hexdigest()[:16]
 
 
+def freeze_tuned(h: str, combo_weight: float) -> dict:
+    """Lock the tuned run: write results/frozen/spec_freeze_tuned.json (hash, date, git commit, combo weight)."""
+    d = dict(settings_hash=h, date=str(pd.Timestamp.today().date()), git_hash=paths.git_hash(),
+             combo_weight=combo_weight, BENCHMARKS_TUNED=list(C.BENCHMARKS_TUNED),
+             X_CONTROLS_OVX=list(C.X_CONTROLS_OVX), OVX_STD_WINDOW=list(C.OVX_STD_WINDOW))
+    paths.FROZEN.mkdir(parents=True, exist_ok=True)
+    (paths.FROZEN / "spec_freeze_tuned.json").write_text(json.dumps(d, indent=2))
+    return d
+
+
 def sanity_flags(fit, ll_prev_on_current: float | None, ll_parent: float | None, ratio_min: float) -> list[str]:
     """Reasons to restart a warm-start fit (empty list = the fit looks fine)."""
     flags = []
@@ -103,7 +113,7 @@ def sanity_flags(fit, ll_prev_on_current: float | None, ll_parent: float | None,
         flags.append("not_converged")
     if ll_prev_on_current is not None and fit.loglike < ll_prev_on_current - 1e-8:
         flags.append("ll_below_start")
-    if not fit.params["sigma2[1]"] / fit.params["sigma2[0]"] >= ratio_min:
+    if getattr(getattr(fit, "spec", None), "canonical_by", "sigma2") == "sigma2" and not fit.params["sigma2[1]"] / fit.params["sigma2[0]"] >= ratio_min:
         flags.append("sigma2_ratio")
     if fit.degenerate:
         flags.append("degenerate")
@@ -185,7 +195,7 @@ def _carry_forward(dsn, spec, start, n_warn):
             ll = float(model.loglike(p.values))
     except FIT_ERRORS:
         ll = np.nan
-    fixed = ms.constraint_info(spec, model)["fixed"] if spec.kind == "msar" else {}
+    fixed = ms.constraint_info(spec, model)["fixed"] if spec.kind in ("msar", "mslog") else {}
     return ms.MSFit(spec, p, ll, False, C.N_RESTARTS, False, False, True, 0.0, model, dict(fixed), n_warn)
 
 
@@ -312,6 +322,12 @@ def run_oos(panel, run_id, ms_specs, benchmarks=None, origins=None, iran_var=Non
     if max_origins is not None:
         todo = todo[:max_origins]
     late = [o for o in todo if o + WEEK > pd.Timestamp(C.VALID[1])]
+    if run_id == "tuned" and late:                       # test/holdout origins need the tuned freeze file
+        f = paths.FROZEN / "spec_freeze_tuned.json"
+        if not f.exists():
+            raise RuntimeError(f"{f.name} is missing: lock the tuned settings on validation first")
+        if json.loads(f.read_text()).get("settings_hash") != h:
+            raise RuntimeError(f"settings_hash {h} differs from {f.name}")
     if late and not C.SPEC_FROZEN:
         raise RuntimeError(f"SPEC_FROZEN is False but target {(late[0] + WEEK).date()} is after the "
                            f"validation window: freeze the spec first")
@@ -365,8 +381,12 @@ def run_oos(panel, run_id, ms_specs, benchmarks=None, origins=None, iran_var=Non
             fits[spec.name] = fit
             ms_state[spec.name] = fit.params
             prev_deg[spec.name] = bool(fit.degenerate)
-            one = forecast.one_step(fit, dsn, thr)
-            vals = {"var": one.var_fc, "r": one.mean_fc, "p_high": one.pi_H, "p_exceed": one.p_exceed}
+            if spec.kind == "mslog":              # log-RV models forecast the variance and P(H) only
+                one = forecast.one_step_log(fit, dsn)
+                vals = {"var": one.var_fc, "p_high": one.pi_H}
+            else:
+                one = forecast.one_step(fit, dsn, thr)
+                vals = {"var": one.var_fc, "r": one.mean_fc, "p_high": one.pi_H, "p_exceed": one.p_exceed}
             _check_finite(spec.name, T, vals)
             for tgt, v in vals.items():
                 fc_row(spec.name, tgt, v)

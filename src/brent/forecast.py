@@ -38,6 +38,28 @@ def predicted_probs(model, params) -> np.ndarray:
     return out
 
 
+def mixture_params(fit, design) -> pd.DataFrame:
+    """In-sample one-step mixture per week t: pi_H = pi(t|t-1), regime means m_i(t), variances s2_i.
+
+    m_i(t) = mu_i + phi_i r(t-1) (+ theta_v v(t-1) for every mean_exog v), read from design.X. Parameters are
+    looked up through fit.model.readable (never by position); a non-switching mu/phi is shared by both regimes.
+    MS-AR only (kind="msar").
+    """
+    if fit.spec.kind != "msar":
+        raise NotImplementedError("mixture_params is defined for kind='msar' only")
+    rd = {fit.model.readable[n]: float(v) for n, v in fit.params.items()}
+    pick = lambda stem, reg: rd[f"{stem}_{reg}"] if f"{stem}_{reg}" in rd else rd[stem]
+    pi = predicted_probs(fit.model, fit.params.values)[:, 1]
+    out = pd.DataFrame({"pi_H": pi}, index=design.dates)
+    for reg in ("N", "H"):
+        m = pick("mu", reg) + pick("phi", reg) * design.X["r_lag"].to_numpy(dtype=float)
+        for v in fit.spec.mean_exog:
+            m = m + rd[f"theta_{v}"] * design.X[v].to_numpy(dtype=float)
+        out[f"m_{reg}"] = m
+    out["s2_N"], out["s2_H"] = rd["sigma2_N"], rd["sigma2_H"]
+    return out
+
+
 def filter_fixed(model, params) -> pd.Series:
     """Filtered P(high regime at t | data to t) with fixed params, indexed by the model's dates."""
     filt = np.asarray(model.filter(params).filtered_marginal_probabilities, dtype=float)
@@ -75,3 +97,15 @@ def one_step(fit, design, thr: float) -> OneStep:
     exc = 1 - norm.cdf((thr - m) / sd) + norm.cdf((-thr - m) / sd)
     return OneStep(pi_H=float(pi[1]), var_fc=float(pi @ (sd**2 + m**2)), mean_fc=float(pi @ m),
                    p_exceed=float(pi @ exc), xi_H_origin=float(xi[1]))
+
+
+def one_step_log(fit, design) -> OneStep:
+    """Variance forecast of an "mslog" fit: sum_s p_s * exp(c_s + phi*y_T + sigma_s^2/2) (lognormal mean)."""
+    model, pr = fit.model, fit.params
+    xi = np.asarray(model.filter(pr.values).filtered_marginal_probabilities, dtype=float)[-1]
+    z = None if design.z_next is None else design.z_next.values[None, :]
+    pi = _transitions(model, pr.values, z)[:, :, 0] @ xi
+    m = np.array([pr[f"const[{i}]"] + _coef(pr, 1, i) * float(design.x_next["y_lag"]) for i in (0, 1)])
+    s2 = np.array([pr["sigma2[0]"], pr["sigma2[1]"]])
+    return OneStep(pi_H=float(pi[1]), var_fc=float(pi @ np.exp(m + s2 / 2)), mean_fc=np.nan,
+                   p_exceed=np.nan, xi_H_origin=float(xi[1]))

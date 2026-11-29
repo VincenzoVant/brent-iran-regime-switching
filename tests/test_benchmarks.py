@@ -189,3 +189,65 @@ def test_garchx_kept_warm_start_reports_warm_runs_flag(sim_garchx, monkeypatch):
     monkeypatch.setattr(B, "_slsqp", worse)
     fit = B.garchx_fit(r, X, start)
     assert np.allclose(fit.params.values, start.values) and not fit.converged
+
+
+# ---- tuned variants (notebook 07) ----
+def _tuned_panel(sim_panel):
+    p = sim_panel(n=1140)
+    rng = np.random.default_rng(1)
+    p["ovx"] = rng.normal(size=len(p))
+    p["rv_lastday"] = p["rv_hourly"] / 5
+    return p
+
+
+def test_log_har_forecast_is_exp_fit_plus_half_s2(sim_panel):
+    p = sim_panel(n=1140)
+    out = B.model_forecast("HAR_h_log", p, END, {})
+    assert out["var_fc"] > 0 and not out["floored"] and out["s2"] > 0
+    assert list(out["params"].index) == ["b0", "b_rv1", "b_rv4", "b_rv13"]
+    for name in ("HAR_log", "HARX_C_log", "HARX_CI_log"):
+        assert np.isfinite(B.model_forecast(name, p, END, {})["var_fc"])
+
+
+def test_ovx_models_run_and_add_a_coefficient(sim_panel):
+    p = _tuned_panel(sim_panel)
+    har = B.model_forecast("HARX_CIO", p, END, {})
+    assert "c_ovx" in har["params"].index and har["var_fc"] > 0
+    g = B.model_forecast("GARCHX_CO", p, END, {})
+    assert "gamma_ovx" in g["params"].index and g["var_fc"] > 0
+
+
+def test_har_hd_needs_last_day_column(sim_panel):
+    p = _tuned_panel(sim_panel)
+    assert "b_rvlast" in B.model_forecast("HAR_hd", p, END, {})["params"].index
+    with pytest.raises(ValueError, match="rv_lastday"):
+        B.model_forecast("HAR_hd", p.drop(columns="rv_lastday"), END, {})
+
+
+def test_add_last_day_rv_takes_last_trading_day(tmp_path, monkeypatch):
+    daily = pd.DataFrame({"date": ["2020-01-03", "2020-01-06", "2020-01-09", "2020-01-10", "2020-01-13"],
+                          "rv_intraday": [1.0, 2.0, 3.0, 4.0, 5.0]})
+    daily.to_csv(tmp_path / "brent_intraday_daily.csv", index=False)
+    monkeypatch.setattr(B, "RAW", tmp_path)
+    panel = pd.DataFrame({"date": ["2020-01-03", "2020-01-10", "2020-01-17"]})
+    out = B.add_last_day_rv(panel)
+    assert out["rv_lastday"].tolist() == [1.0, 4.0, 5.0]
+
+
+def test_egarch_runs_with_and_without_x(sim_panel):
+    p = sim_panel(n=1140); state = {}
+    a = B.model_forecast("EGARCH_t", p, END, state)
+    assert a["var_fc"] > 0 and {"alpha", "gamma", "beta", "nu"} <= set(a["params"].index) and "EGARCH_t" in state
+    b = B.model_forecast("EGARCHX_CI", p, pd.Timestamp("2018-12-28"), state)
+    assert np.isfinite(b["var_fc"]) and b["var_fc"] > 0 and "delta_3" in b["params"].index
+    assert B.model_forecast("EGARCHX_C", p, END, state)["mean_fc"] == pytest.approx(
+        B.model_forecast("EGARCHX_C", p, END, state)["params"]["mu"])
+
+
+def test_tuned_names_have_first_origin_and_are_variance_only():
+    from brent import oos
+    assert set(C.BENCHMARKS_TUNED) <= set(oos.VAR_ONLY)
+    assert oos.first_origin("HAR_h_log") == oos.first_origin("HAR_h") == oos.first_origin("HAR_hd")
+    assert oos.first_origin("EGARCHX_CI") == oos.first_origin("GARCHX_CI") and oos.first_origin("EGARCH_t") is None
+    assert oos.first_origin("GARCHX_CIO") == oos.first_origin("GARCHX_C") and oos.first_origin("HAR_log") is None
+    assert C.X_CONTROLS_OVX == ("gpr", "vix", "ovx")

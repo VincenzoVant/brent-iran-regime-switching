@@ -114,3 +114,27 @@ def test_no_shift_outside_design_and_weekly():
     bad = [f.name for f in pathlib.Path(D.__file__).parent.glob("*.py")
            if f.name not in ("design.py", "weekly.py") and re.search(r"\.shift\(", f.read_text())]
     assert bad == []
+
+# --- Plan 3, Task 8: dummy columns pass through standardization ---
+def test_dummy_columns_are_not_standardized(sim_panel):
+    """A `dummy_*` variable keeps its raw 0/1 values (it is constant 0 on TRAIN, so a z-score would divide by 0)."""
+    p = sim_panel(n=1140); p["dummy_post2013"] = (p["date"] >= C.DUMMY_POST2013_WEEK).astype(float)
+    stats = D.standardization_stats(p, ["gpr", "dummy_post2013"], C.STANDARDIZE_WINDOW)
+    assert stats.loc["dummy_post2013", "mean"] == 0 and stats.loc["dummy_post2013", "sd"] == 1
+    s = replace(ms.make_specs(False)["M2"], tvtp_vars=("gpr", "dummy_post2013"))
+    d = D.build_design(p, s, "2019-12-27")
+    lagged = p.set_index("date").loc[d.dates - pd.Timedelta(days=7), "dummy_post2013"].to_numpy()
+    assert np.allclose(d.Z["dummy_post2013"].to_numpy(), lagged)     # raw 0/1, lagged one week
+    assert set(np.unique(lagged)) == {0.0, 1.0}
+
+
+def test_mslog_design_uses_lagged_log_rv(sim_panel):
+    p = sim_panel(n=120)
+    s = ms.make_mslog_specs()
+    assert set(s) == {"M1_log", "M2_log", "M3_log"} and s["M3_log"].kind == "mslog"
+    end = p["date"].iloc[-1]
+    d = D.build_design(p, s["M2_log"], end)
+    P = p.set_index("date")
+    assert list(d.X.columns) == ["y_lag"] and d.y.equals(P["log_rv"].loc[d.dates])
+    assert np.allclose(d.X["y_lag"].iloc[3], P["log_rv"].iloc[3])          # row t holds the value dated t-1
+    assert d.x_next["y_lag"] == P["log_rv"].iloc[-1] and d.Z is not None

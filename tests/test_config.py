@@ -65,3 +65,17 @@ def test_intraday_files_not_committed():
 def test_intraday_rule_decided():
     # Decided 2026-11-23: no contract rolls found; remove only returns across data holes (> 84 h).
     assert C.INTRADAY_ROLL_RULE == {"kind": "gap", "max_gap_hours": 84}
+
+
+def test_plan3_evaluation_constants():
+    # OOS robustness runs end with the test window and never touch the 2026 holdout (Plan 3).
+    assert C.ROBUST_OOS_TARGETS[1] == C.TEST[1] and C.ROBUST_OOS_TARGETS[0] == C.TEST[0]
+    assert C.MZ_HAC_LAGS == 4 and C.TAIL_PCTLS == (90, 95, 99)
+    from brent import paths
+    ignored = (paths.ROOT / ".gitignore").read_text().splitlines()
+    for f in ("results/tables/dev_*", "results/figures/dev_*", "results/forecasts/forecasts_fake.csv"):
+        assert f in ignored                                   # notebook 06 dev outputs are never committed
+
+
+def test_tuned_benchmarks_list():
+    assert len(C.BENCHMARKS_TUNED) == 12 and not set(C.BENCHMARKS_TUNED) & set(C.BENCHMARKS_MAIN)

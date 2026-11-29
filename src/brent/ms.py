@@ -47,6 +47,29 @@ def make_specs(phi_switching: bool, variant: str | None = None,
     }
 
 
+def make_mshar_specs(variant: str = C.M3_VARIANT) -> dict[str, MSSpec]:
+    """E1 Markov-switching HAR specs (spec §7.8): MSHAR_C (gpr, vix in the TVTP) and MSHAR_CI (+ iran_gdelt).
+
+    H = the regime with the higher intercept (canonical_by="const"); sample and z-scores on the hourly window.
+    The Iran slope is N->H only when variant == "constrained" (controls follow C.CONTROLS_ONLY_NH as in make_specs).
+    """
+    common = dict(phi_switching=False, kind="mshar", canonical_by="const",
+                  std_window=tuple(C.STANDARDIZE_WINDOW_HOURLY), start=C.HOURLY_SAMPLE_START)
+    return {
+        "MSHAR_C": MSSpec("MSHAR_C", ("gpr", "vix"), (), False, **common),
+        "MSHAR_CI": MSSpec("MSHAR_CI", ("gpr", "vix", "iran_gdelt"), ("iran_gdelt",), variant == "constrained",
+                           **common),
+    }
+
+
+def make_mslog_specs(variant: str = C.M3_VARIANT) -> dict[str, MSSpec]:
+    """M1_log, M2_log, M3_log: the M1-M3 ladder on weekly log RV (same transitions, H = higher constant)."""
+    out = {}
+    for name, s in make_specs(False, variant).items():
+        out[name + "_log"] = replace(s, name=name + "_log", kind="mslog", canonical_by="const")
+    return out
+
+
 def with_iran(spec: MSSpec, iran_vars: tuple[str, ...], name: str) -> MSSpec:
     """Swap the restricted Iran variables inside tvtp_vars; controls and other fields are kept."""
     iran_vars = tuple(iran_vars)
@@ -104,6 +127,7 @@ def make_model(design, spec: MSSpec, **overrides) -> MarkovRegression:
     tv = list(design.Z.columns) if design.Z is not None else []
     model.tvtp_name_map = {v: i for i, v in enumerate(tv)}
     model.readable = _readable_names(model, tv, tuple(spec.mean_exog))
+    model.check_duration = not (spec.kind == "mslog" and tv)   # log models with TVTP: see is_degenerate
     return model
 
 
@@ -206,6 +230,8 @@ def is_degenerate(params, model, var_y: float, floor_frac=None, min_duration=Non
     tv = p[[n for n in p.index if ".tvtp" in n]]
     if len(tv) and not (tv.abs() <= max_coef + 1e-9).all():             # at the cap is not degenerate
         return True
+    if not getattr(model, "check_duration", True):    # log-RV TVTP models: regimes are level shifts driven by
+        return False                                   # persistent gpr/vix, so the zero-covariate duration means little
     try:
         with np.errstate(divide="ignore", invalid="ignore"):
             dur = expected_durations(p.values, model)
@@ -241,10 +267,14 @@ def _fit_once(model, spec, start, search_reps, seed):
         kw.update(start_params=np.asarray(start, dtype=float), search_reps=0)
     with warnings.catch_warnings(record=True) as w:
         warnings.simplefilter("always")
-        try:
-            res = model.fit(**kw)
-        except (np.linalg.LinAlgError, ValueError, FloatingPointError):
-            return None
+        for k in range(3):                      # one bad random start aborts the search: retry with fewer starts
+            try:
+                res = model.fit(**kw)
+                break
+            except (np.linalg.LinAlgError, ValueError, FloatingPointError, RuntimeError):
+                if start is not None or k == 2:
+                    return None
+                kw["rng"], kw["search_reps"] = seed + 1000 * (k + 1), kw["search_reps"] // 3
     nw = sum(issubclass(x.category, (ConvergenceWarning, RuntimeWarning)) for x in w)
     params = pd.Series(np.asarray(res.params, dtype=float), index=list(model.param_names))
     conv = bool(res.mle_retvals.get("converged", False)) if getattr(res, "mle_retvals", None) else False
@@ -260,7 +290,7 @@ def fit_model(model, spec: MSSpec, start_params, search_reps: int, n_restarts: i
     bounded path (slopes capped at +-C.MAX_TVTP_COEF). n_warnings aggregates over all candidates; a candidate
     whose fit raises counts as one warning.
     """
-    info = constraint_info(spec, model) if spec.kind == "msar" else None
+    info = constraint_info(spec, model) if spec.kind in ("msar", "mslog") else None
     if info is not None and (info["fixed"] or _slope_names(model)):
         return _fit_restricted(model, spec, info["fixed"], start_params, search_reps, n_restarts, seed,
                                extra_starts)
@@ -325,7 +355,7 @@ class _Counted(tuple):
     n_warnings = 0
 
 
-def fit_constrained(model, start_params: pd.Series, fixed: dict, n_restarts: int, seed: int):
+def fit_constrained(model, start_params: pd.Series, fixed: dict, n_restarts: int, seed: int, by: str = "sigma2"):
     """Maximize the loglike over the free parameters with `fixed` held exactly and every free TVTP slope
     bounded to [-C.MAX_TVTP_COEF, +C.MAX_TVTP_COEF] (bounded MLE against near-separation).
 
@@ -334,6 +364,8 @@ def fit_constrained(model, start_params: pd.Series, fixed: dict, n_restarts: int
     The tuple's `n_warnings` counts runs that hit the penalty, failed, or flipped and were dropped.
     """
     names = list(model.param_names)
+    key = "sigma2" if by == "sigma2" else "const"
+    ordered = lambda p: p[f"{key}[0]"] <= p[f"{key}[1]"]          # regime 1 = H
     fixed_idx = np.array([names.index(n) for n in fixed], dtype=int)
     fixed_vals = np.array([fixed[n] for n in fixed], dtype=float)
     free_idx = np.array([i for i in range(len(names)) if i not in set(fixed_idx)], dtype=int)
@@ -384,10 +416,10 @@ def fit_constrained(model, start_params: pd.Series, fixed: dict, n_restarts: int
     starts = [u_start[free_idx]] + [u_start[free_idx] + np.random.default_rng(seed + k).normal(0, 0.5, len(free_idx))
                                     for k in range(1, n_restarts + 1)]
     res = [run(u0) for u0 in starts]
-    best = max(res, key=lambda r: (r[0]["sigma2[0]"] <= r[0]["sigma2[1]"], not is_degenerate(r[0], model, var_y),
+    best = max(res, key=lambda r: (ordered(r[0]), not is_degenerate(r[0], model, var_y),
                                    r[1] if np.isfinite(r[1]) else -np.inf))
     out = _Counted(best[:3])
-    out.n_warnings = sum(int(r[3]) + int(not r[2]) + int(r is not best and r[0]["sigma2[0]"] > r[0]["sigma2[1]"])
+    out.n_warnings = sum(int(r[3]) + int(not r[2]) + int(r is not best and not ordered(r[0]))
                          for r in res)
     return out
 
@@ -395,6 +427,7 @@ def fit_constrained(model, start_params: pd.Series, fixed: dict, n_restarts: int
 def _fit_restricted(model, spec, fixed, start_params, search_reps, n_restarts, seed, extra_starts):
     """Constrained fit: warm start if given (refit from scratch on a label flip), else first-fit procedure."""
     t0 = time.perf_counter()
+    by = "sigma2" if spec.canonical_by == "sigma2" else "const"
     names = list(model.param_names)
     var_y = float(np.asarray(model.endog).var())
 
@@ -405,9 +438,9 @@ def _fit_restricted(model, spec, fixed, start_params, search_reps, n_restarts, s
     nw_warm = 0
     if start_params is not None:
         # warm start plus any extra starts (e.g. the nesting start on a "nesting" restart in the OOS loop)
-        warm = [fit_constrained(model, start_params.reindex(names), fixed, n_restarts, seed)]
-        warm += [fit_constrained(model, s.reindex(names), fixed, 0, seed) for s in extra_starts]
-        good_w = [c for c in warm if c[0]["sigma2[0]"] <= c[0]["sigma2[1]"]]
+        warm = [fit_constrained(model, start_params.reindex(names), fixed, n_restarts, seed, by)]
+        warm += [fit_constrained(model, s.reindex(names), fixed, 0, seed, by) for s in extra_starts]
+        good_w = [c for c in warm if c[0][f"{by}[0]"] <= c[0][f"{by}[1]"]]
         nw_warm = sum(getattr(c, "n_warnings", 0) for c in warm) + len(warm) - len(good_w)
         if good_w:
             ok_w = [c for c in good_w if not is_degenerate(c[0], model, var_y)]
@@ -417,8 +450,8 @@ def _fit_restricted(model, spec, fixed, start_params, search_reps, n_restarts, s
     # unbounded statsmodels search, used only as a start (fit_constrained clips its slopes into the bounds)
     base = _fit_free(model, replace(spec, iran_only_NH=False, controls_only_NH=False), None, search_reps, 0, seed)
     starts = [base.params] + [s.reindex(names) for s in extra_starts]
-    cands = [fit_constrained(model, st, fixed, n_restarts, seed) for st in starts]
-    good = [c for c in cands if c[0]["sigma2[0]"] <= c[0]["sigma2[1]"]]
+    cands = [fit_constrained(model, st, fixed, n_restarts, seed, by) for st in starts]
+    good = [c for c in cands if c[0][f"{by}[0]"] <= c[0][f"{by}[1]"]]
     nw = (nw_warm + base.n_warnings + sum(getattr(c, "n_warnings", 0) for c in cands)
           + len(cands) - len(good))
     if good:
@@ -433,7 +466,7 @@ def _fit_restricted(model, spec, fixed, start_params, search_reps, n_restarts, s
         p = fb.copy()
         p[list(fixed)] = list(fixed.values())
         p[sl] = p[sl].clip(-C.MAX_TVTP_COEF, C.MAX_TVTP_COEF)
-        if p["sigma2[0]"] <= p["sigma2[1]"]:
+        if p[f"{by}[0]"] <= p[f"{by}[1]"]:
             break
     fit = finish(p, model.loglike(p.values), False, start_params is not None, nw + 1)
     fit.degenerate = True
@@ -498,7 +531,7 @@ def nest_start(small: MSFit, big_model, big_spec: MSSpec) -> pd.Series:
             out[n] = logit(sm_vals[r[:3]])
         elif r in ("phi_N", "phi_H") and "phi" in sm_vals:
             out[n] = sm_vals["phi"]
-    if big_spec.kind == "msar" and getattr(big_model, "tvtp_name_map", None):
+    if big_spec.kind in ("msar", "mslog") and getattr(big_model, "tvtp_name_map", None):
         for n, v in constraint_info(big_spec, big_model)["fixed"].items():
             out[n] = v                                   # the start satisfies the big model's constraints
     return out

@@ -189,3 +189,73 @@ def test_garchx_lr_chibar_and_nesting(sim_panel):
     assert a["k"] == 3 and a["ll_big"] >= a["ll_small"] - 1e-6 and 0 <= a["pvalue_chibar"] <= 1
     b = I.garchx_lr(p, "2018-12-28", ("gpr", "vix"), ("gpr", "vix", "iran_gdelt"))
     assert b["k"] == 1 and b["ll_big"] >= b["ll_small"] - 1e-6
+
+
+# --- Plan 3, Task 9b: placebo fits (local fixtures; conftest.py belongs to the shared-fixture task) ---
+
+@pytest.fixture(scope="module")
+def m2m3(sim_panel):
+    """M2 and constrained M3 (M3 with the nesting start from M2, seed 405) ending 50 weeks before the panel."""
+    panel = sim_panel(n=400, beta=2.0, seed=405)
+    end = panel["date"].iloc[349]
+    s = ms.make_specs(False, "constrained")
+    d = D.build_design(panel, s["M3"], end)
+    m2 = ms.fit_ms(D.build_design(panel, s["M2"], end), s["M2"], None, C.SEARCH_REPS_FIRST, C.N_RESTARTS, 405)
+    m3 = ms.fit_ms(d, s["M3"], None, C.SEARCH_REPS_FIRST, C.N_RESTARTS, 405,
+                   extra_starts=(ms.nest_start(m2, ms.make_model(d, s["M3"]), s["M3"]),))
+    return m2, m3, d, panel
+
+
+def _planted_hourly_panel(sim_panel, seed=405):
+    """1140 simulated Fridays with rv_hourly linear in iran_gdelt(t-1); NaN before C.HOURLY_SAMPLE_START."""
+    p = sim_panel(n=1140, seed=seed)
+    rng = np.random.default_rng(seed)
+    x = p["iran_gdelt"].to_numpy()
+    rv = np.maximum(3.0 + 0.8 * np.r_[x[0], x[:-1]] + rng.normal(0, 0.2, len(p)), 0.2)
+    rv[p["date"] < pd.Timestamp(C.HOURLY_SAMPLE_START)] = np.nan
+    p["rv_hourly"], p["log_rv_hourly"] = rv, np.log(rv)
+    return p
+
+
+def test_offsets_respect_min_shift_and_seed():
+    a = I.placebo_offsets(50, 405, 1100); b = I.placebo_offsets(50, 405, 1100)
+    assert (a == b).all() and len(set(a)) == 50 and a.min() >= 52 and a.max() <= 1100 - 52
+    assert not (a == I.placebo_offsets(50, 406, 1100)).all()
+    assert set(I.placebo_offsets(5, 405, 114, min_shift=55)) == {55, 56, 57, 58, 59}   # all 5 admissible offsets
+    with pytest.raises(ValueError):
+        I.placebo_offsets(10, 405, 110)                              # only 7 offsets in [52, 58]
+
+
+def test_unshifted_placebo_reproduces_actual_ll_and_lr(m2m3):
+    m2, m3, design, panel = m2m3
+    ll0 = I.placebo_fit(panel, m2, 0, (str(design.dates[0].date()), str(design.dates[-1].date())), seed=405)
+    assert abs(ll0 - m3.loglike) < 1e-4
+
+
+def test_placebo_lr_ignores_post_window_values_and_is_nonnegative_up_to_tol(m2m3, monkeypatch):   # review focus 5
+    m2, m3, design, panel = m2m3
+    w = (str(design.dates[0].date()), str(design.dates[-1].date()))
+    # the simulated panel ends inside TRAIN; z-score on the window so that rows after it are truly unread
+    monkeypatch.setattr(C, "STANDARDIZE_WINDOW", w)
+    a = I.placebo_lr(panel, 2, 405, w)
+    later = panel.copy(); later.loc[later["date"] > w[1], "iran_gdelt"] += 10.0
+    assert (later["date"] > w[1]).sum() == 50
+    b = I.placebo_lr(later, 2, 405, w)
+    assert np.allclose(a["lr_raw"], b["lr_raw"]) and list(a.columns) == ["k", "ll_m3", "lr_raw"]
+    assert (a["lr_raw"] > -1e-4).all() and len(a) == 2
+    assert list(a["k"]) == list(I.placebo_offsets(2, 405, int(((panel["date"] >= w[0]) & (panel["date"] <= w[1])).sum())))
+
+
+def test_placebo_harx_unshifted_equals_actual_and_post_window_never_moves(sim_panel):
+    # Plan 3 used window 2006-11-24 -> 2012 (old HOURLY_SAMPLE_START); now hourly data start 2013-06-07.
+    from brent import robustness as R
+    p = _planted_hourly_panel(sim_panel); w = (C.HOURLY_SAMPLE_START, "2018-12-28"); tg = ("2019-01-04", "2019-06-28")
+    actual = R.harx_gain(p, "iran_gdelt", w, tg)
+    out = I.placebo_harx(p, 3, 405, window=w, oos_targets=tg)
+    assert list(out.columns) == ["k", "lr_insample", "qlike_gain_oos"] and len(out) == 3
+    assert out["lr_insample"].max() < actual["lr_insample"]          # planted effect beats shifted ones
+    later = p.copy(); later.loc[later["date"] > w[1], "iran_gdelt"] += 10.0
+    assert np.allclose(I.placebo_harx(later, 3, 405, window=w, oos_targets=tg)["lr_insample"], out["lr_insample"])
+    k0 = out["k"].iloc[0]
+    q = p.copy(); q["iran_gdelt"] = R.shifted_panel(p, "iran_gdelt", k0, "x", w)["x"]
+    assert out["qlike_gain_oos"].iloc[0] == pytest.approx(R.harx_gain(q, "iran_gdelt", w, tg)["qlike_gain_oos"])

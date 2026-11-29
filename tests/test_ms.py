@@ -263,7 +263,7 @@ def test_warm_constrained_fit_uses_extra_starts(small, ladder, monkeypatch):
     poor = ladder.params.copy(); poor["sigma2[1]"] = poor["sigma2[0]"] * 1.01
     real, seen = ms.fit_constrained, []
 
-    def spy(model, start, fixed, n_restarts, seed):
+    def spy(model, start, fixed, n_restarts, seed, by="sigma2"):
         out = real(model, start, fixed, n_restarts, seed)
         seen.append(start.copy())
         if start.equals(poor.reindex(start.index)):              # pretend the warm start got stuck low
@@ -343,7 +343,7 @@ def test_warm_start_stays_constrained_and_flipped_result_triggers_refit(small, l
     assert w.fixed and w.params["p[1->0].tvtp4"] == 0.0 and not w.refit_from_scratch
     real, calls = ms.fit_constrained, {"n": 0}
 
-    def fake(model, start, fixed, n_restarts, seed):
+    def fake(model, start, fixed, n_restarts, seed, by="sigma2"):
         params, ll, ok = real(model, start, fixed, n_restarts, seed); calls["n"] += 1
         if calls["n"] == 1:
             params = params.copy(); params["sigma2[0]"], params["sigma2[1]"] = params["sigma2[1]"], params["sigma2[0]"]
@@ -396,7 +396,7 @@ def test_all_flipped_candidates_never_raise(small, ladder, monkeypatch):
     p, s, d, fits = small; f3 = ladder
     real = ms.fit_constrained
 
-    def flipped(model, start, fixed, n_restarts, seed):
+    def flipped(model, start, fixed, n_restarts, seed, by="sigma2"):
         params, ll, ok = real(model, start, fixed, n_restarts, seed)
         params = params.copy(); params["sigma2[0]"], params["sigma2[1]"] = params["sigma2[1]"], params["sigma2[0]"]
         return params, ll, ok
@@ -431,3 +431,32 @@ def test_warm_constrained_path_counts_warnings(small, ladder, monkeypatch):
     monkeypatch.setattr(ms, "minimize", fail)                     # every constrained run reports failure
     w = ms.fit_ms(d["M3"], s["M3"], f3.params, 0, 1, seed=406)
     assert not w.converged and w.n_warnings >= 2                   # main run + 1 restart, both failed
+
+
+# --- Plan 3, Task 8: Markov-switching HAR specs (E1) ---
+def test_make_mshar_specs_fields():
+    s = ms.make_mshar_specs("constrained")
+    assert list(s) == ["MSHAR_C", "MSHAR_CI"]
+    assert s["MSHAR_C"].kind == "mshar" and s["MSHAR_CI"].iran_vars == ("iran_gdelt",)
+    assert s["MSHAR_C"].tvtp_vars == ("gpr", "vix") and s["MSHAR_C"].iran_vars == ()
+    assert s["MSHAR_CI"].tvtp_vars == ("gpr", "vix", "iran_gdelt")
+    assert s["MSHAR_CI"].canonical_by == "const" and s["MSHAR_CI"].start == C.HOURLY_SAMPLE_START
+    assert s["MSHAR_CI"].std_window == C.STANDARDIZE_WINDOW_HOURLY and not s["MSHAR_CI"].phi_switching
+    assert s["MSHAR_CI"].iran_only_NH and not ms.make_mshar_specs("iran_both_logits")["MSHAR_CI"].iran_only_NH
+    assert ms.make_mshar_specs()["MSHAR_CI"].iran_only_NH == (C.M3_VARIANT == "constrained")
+
+
+def test_mslog_specs_share_transitions_with_m1_m3():
+    a, b = ms.make_specs(False), ms.make_mslog_specs()
+    for k in ("M1", "M2", "M3"):
+        assert (b[k + "_log"].tvtp_vars, b[k + "_log"].iran_only_NH) == (a[k].tvtp_vars, a[k].iran_only_NH)
+        assert b[k + "_log"].kind == "mslog" and b[k + "_log"].canonical_by == "const"
+    assert ms.nest_parent(b["M3_log"], list(b.values())).name == "M2_log"
+
+
+def test_mslog_fit_orders_regimes_by_constant(sim_panel):
+    p = sim_panel(n=300)
+    s = ms.make_mslog_specs()["M2_log"]
+    f = ms.fit_ms(D.build_design(p, s, p["date"].iloc[-1]), s, None, 3, 0, seed=405)
+    assert f.params["const[0]"] <= f.params["const[1]"] and np.isfinite(f.loglike)
+    assert f.model.readable["x1[1]"] == "phi"                    # one non-switching AR(1) slope
