@@ -324,7 +324,7 @@ Nine Iran events and three non-Iran events, with dates fixed before any estimati
 | Hormuz 2026 (holdout) | 1.00 / 1.00 / 1.00 | 0.07 → 0.90 |
 
 - **Most Iran events did not cause turbulence.** Only Oct 2024, June 2025 and Hormuz 2026 did.
-- **No model foresaw any shock.** Forecast P(turbulent) is low in the event week and jumps a week later. The high 2019 values come from refits with slopes at the ±50 cap and are less reliable.
+- **No model foresaw any shock.** For the recent events (Oct 2024, June 2025, Hormuz 2026) forecast P(turbulent) is low in the event week and jumps a week later. For JCPOA 2018 and the 2019 attacks, M2 and M3 already had a high P(turbulent) before the event week. That is not foresight: it was high for weeks around those dates, because those refits had slopes at the ±50 cap, so these values are less reliable.
 
 **Mean QLIKE around the 7 Iran events of 2018-2025** (descriptive only):
 
@@ -361,7 +361,7 @@ Nine Iran events and three non-Iran events, with dates fixed before any estimati
 | φ allowed to switch | β +0.21 (p = 0.46), LR p = 0.50; OOS M3_alt vs M2_alt CW p = 0.065 | The φ choice does not drive the result. |
 | Iran news in the mean | θ −0.04 (p = 0.68) | No effect on average returns. |
 | Post-2013 GDELT dummy | Iran β +0.51 (p = 0.090), LR p = 0.13 | Larger, but still not significant. |
-| Tails (share of weeks beyond the 90/95/99% training thresholds) | 99%: actual 1.7%, M1 2.3%, one normal 0.9% | The two-regime mixture is closer to the actual tails than one normal at all three levels. At 99% one normal gives too few extreme weeks; the mixture gives slightly too many. |
+| Tails (share of weeks beyond the 90/95/99% training thresholds) | 99%: actual 1.7%, M1 2.3%, one normal 0.9% | The two-regime mixture is closer to the actual tails than one normal at all three levels, but not exact: it gives too few weeks beyond 90% (M3 9.2% vs 10.6% actual) and slightly too many beyond 99%. At 99% one normal gives far too few. |
 | Student-t regimes | cut | Stated as a limitation. |
 | E1 extension | not run | Optional. |
 
