@@ -1,4 +1,4 @@
-"""Fetchers for every raw data source (spec §6, §8.3). Only notebook 01 calls these.
+"""Fetchers for every raw data source. Only notebook 01 calls these.
 
 The big picture
 ---------------
@@ -14,10 +14,10 @@ Sources, in the order notebook 01 uses them:
     5. Dukascopy -> hourly Brent bars -> daily realized variance (RV) + daily open/high/low/close
 
 Optional libraries (Google for GDELT, dukascopy_python for intraday) are imported *inside* the
-functions that need them, so `import brent` works for teammates who never installed them.
+functions that need them, so `import brent` works without them.
 
 Returns are computed with np.diff / .diff(), never with a lag/shift operator: lags happen only in
-design.py (spec §8.5), so we can grep the code base to prove there is no look-ahead.
+design.py, so we can grep the code base to prove there is no look-ahead.
 """
 
 from __future__ import annotations
@@ -564,7 +564,7 @@ def roll_candidates(hourly: pd.DataFrame, k: float = 8.0, window: int = 120) -> 
 
     Why: Dukascopy's Brent CFD switches to the next futures contract about once a month. The
     price difference between the old and new contract shows up as a one-off jump: a level
-    shift, not volatility. Notebook 01 shows you these candidates and you pick the rule.
+    shift, not volatility. Notebook 01 shows these candidates; the chosen rule is config.INTRADAY_ROLL_RULE.
     """
     s = _scan(hourly, window)
     return s[s["ratio"] > k].sort_values("ratio", ascending=False).reset_index(drop=True)
@@ -573,14 +573,14 @@ def roll_candidates(hourly: pd.DataFrame, k: float = 8.0, window: int = 120) -> 
 def roll_mask(hourly: pd.DataFrame, rule: dict) -> pd.Series:
     """True for each bar whose return is removed as a contract roll, according to `rule`.
 
-    Rule kinds (decided with you in notebook 01, stored in config.INTRADAY_ROLL_RULE):
+    Rule kinds (the one used is config.INTRADAY_ROLL_RULE):
       {"kind": "none"}                                  -> remove nothing
       {"kind": "threshold", "k": 8.0, "window": 120}    -> remove every return with ratio > k
       {"kind": "timestamps", "timestamps": [...]}       -> remove exactly these bars (ISO UTC strings)
       {"kind": "gap", "max_gap_hours": 84}              -> remove returns spanning a DATA HOLE: a gap since
                                                            the previous bar longer than max_gap_hours. A normal
                                                            weekend is ~52 h and Easter/Christmas ~76-80 h, so
-                                                           these are kept. CHOSEN 2026-11-23 (notebook 01, 5d).
+                                                           these are kept. This is the rule used.
     """
     kind = rule.get("kind")
     ts = pd.DatetimeIndex(hourly["timestamp_utc"])
@@ -608,7 +608,7 @@ def intraday_daily(hourly: pd.DataFrame, rule: dict | None,
       n_hours     = number of hourly returns that went into it
       open/high/low/close = first open, highest high, lowest low, last close of the day's bars
                             (used later for the Garman-Klass RV in the appendix)
-    Refuses to run until the roll rule has been decided (rule=None), so we can't skip that step.
+    Refuses to run without a roll rule (rule=None).
     """
     if rule is None:
         raise ValueError("INTRADAY_ROLL_RULE not set")
@@ -631,7 +631,3 @@ def intraday_daily(hourly: pd.DataFrame, rule: dict | None,
     removed["reason"] = "data_gap" if rule.get("kind") == "gap" else "roll"
     return daily, removed
 
-
-def fetch_dukascopy_daily(rule: dict, **fetch_kwargs) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Convenience: download -> clean -> daily RV in one call."""
-    return intraday_daily(normalize_hourly(fetch_dukascopy_hourly(**fetch_kwargs)), rule)

@@ -1,4 +1,4 @@
-"""Where every file lives, plus the size-budget check (spec §6.7, §8.2).
+"""Where every file lives, plus the size-budget check.
 
 All paths are built from this file's own location (src/brent/paths.py -> two folders up = repo
 root), never from the notebook's working directory. So a notebook finds data/raw/ no matter
@@ -23,7 +23,6 @@ TABLES = RESULTS / "tables"
 FIGURES = RESULTS / "figures"
 FROZEN = RESULTS / "frozen"
 CHECKPOINTS = RESULTS / "checkpoints"                # partial out-of-sample runs (git-ignored)
-NOTEBOOKS = ROOT / "notebooks"
 
 
 def save_table(df: pd.DataFrame, name: str) -> Path:
@@ -50,7 +49,7 @@ def _files(root: Path):
 def check_budget(raise_: bool = True, root: Path | None = None) -> pd.DataFrame:
     """Check the repo stays small (our "minimal local data" rule).
 
-    Limits (config.SIZE_LIMIT_*): any file <= 10 MB; data/ <= 5 MB; data/ + results/ <= 20 MB;
+    Limits (config.SIZE_LIMIT_*): any file <= 10 MB; data/ <= 5 MB; data/ + results/ <= 40 MB;
     each notebook <= 5 MB, all notebooks <= 15 MB. Dot-folders (.venv, .git) and
     results/checkpoints are skipped. Returns a table of violations (empty = all good) and,
     with raise_=True, stops with an error listing them. Called in the last cell of every notebook.

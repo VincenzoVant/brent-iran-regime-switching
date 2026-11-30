@@ -1,7 +1,7 @@
-"""Forecast evaluation (spec §7.6, §8.10): losses, model selection, instruments, calibration and inference tests.
+"""Forecast evaluation: losses, model selection, instruments, calibration and inference tests.
 
 Conventions
-- Forecast frames are `oos.load_forecasts(run, with_actuals=True)` frames (spec §9.2, long format). Only
+- Forecast frames are `oos.load_forecasts(run, with_actuals=True)` frames (long format). Only
   rows with `target == "var"` are scored against an RV measure, via the column `actual_<measure>`.
 - Rows whose actual is NaN (e.g. `rv_hourly` before C.HOURLY_SAMPLE_START) are dropped before scoring, and
   every table reports `n`, the number of weeks actually scored.
@@ -30,7 +30,7 @@ from brent.forecast import highvol_threshold  # noqa: F401  (re-export: the sing
 
 NAN = float("nan")
 
-# --- Model families and the comparison pairs (spec §7.6) ---
+# --- Model families and the comparison pairs ---
 MAIN_MODELS = ("M1", "M2", "M3", "M3tone")
 BENCHMARK_MODELS = ("GARCH_t", "HAR", "RW")
 EXTRA_MODELS = ("HAR_h", "HARX_C", "HARX_CI", "GARCHX_C", "GARCHX_CI")
@@ -41,7 +41,7 @@ DM_PAIRS = [("M3", "M2"), ("M3", "M1"), ("M3", "GARCH_t"), ("M3", "HAR"), ("M3",
             ("GARCHX_C", "GARCH_t")]
 # (big, small): Clark-West on squared error, nested pairs only
 CW_PAIRS = [("M3", "M2"), ("HARX_CI", "HARX_C"), ("GARCHX_CI", "GARCHX_C")]
-# DM pairs where B is nested in A (DM is then conservative; spec §14 item 7)
+# DM pairs where B is nested in A (DM is then conservative)
 NESTED_DM = {("M3", "M2"), ("M3", "M1"), ("HARX_CI", "HARX_C"), ("GARCHX_CI", "GARCHX_C"),
              ("HARX_C", "HAR_h"), ("GARCHX_C", "GARCH_t")}
 
@@ -173,7 +173,7 @@ def gw_instrument(panel: pd.DataFrame, origins) -> pd.Series:
 
 
 def check_instrument_share(instr: pd.Series, lo: float = 0.10, hi: float = 0.90) -> float:
-    """Share of 1s in the instrument; raises ValueError (with the share) if outside [lo, hi] (spec §14 item 6)."""
+    """Share of 1s in the instrument; raises ValueError (with the share) if outside [lo, hi]."""
     share = float(np.mean(np.asarray(instr, float)))
     if not lo <= share <= hi:
         raise ValueError(f"GW instrument share of 1s = {share:.3f} is outside [{lo}, {hi}]: stop and report")

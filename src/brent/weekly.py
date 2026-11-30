@@ -1,4 +1,4 @@
-"""Daily raw data -> one row per Friday week (spec §8.12, §9.1). Used by notebook 02.
+"""Daily raw data -> one row per Friday week. Used by notebook 02.
 
 The big picture
 ---------------
@@ -16,7 +16,7 @@ Values are NOT lagged here: each row holds what was known at that Friday's close
 the models use is applied later, in design.py (the only other file allowed to shift data).
 
 Nothing is filled silently. A week with no Brent trading, zero Iran articles, or (from the hourly start)
-no hourly return raises an error listing the weeks. The one exception, decided with the user, is GDELT's
+no hourly return raises an error listing the weeks. The one exception is GDELT's
 Jun 2025 outage: see `gdelt_weekly`.
 """
 
@@ -52,7 +52,7 @@ PANEL_COLUMNS = ["date", "price", "r", "rv", "log_rv", "n_days", "iran_share", "
 def week_ending(d):
     """The Friday that ends d's Saturday->Friday week: d + ((4 - weekday) mod 7) days.
 
-    Saturday and Sunday go to the NEXT Friday. That is the plan's weekend rule: news from a
+    Saturday and Sunday go to the NEXT Friday. That is the project's weekend rule: news from a
     weekend (e.g. Abqaiq, Sat Sep 14, 2019) belongs to the week in which markets can react.
     Returns the same type it was given (Timestamp, DatetimeIndex or Series).
     """
@@ -160,7 +160,7 @@ def _weekly_sums(daily: pd.DataFrame) -> pd.DataFrame:
 
 
 def _v2_calibration(d1: pd.DataFrame, d2: pd.DataFrame, days=C.GDELT_V2_PATCH_DAYS) -> tuple[pd.DataFrame, float]:
-    """How GDELT 2.0 relates to 1.0, measured on the weeks both cover fully (spec §6.4 splice rule).
+    """How GDELT 2.0 relates to 1.0, measured on the weeks both cover fully.
 
     Overlap weeks: 7 days of data in BOTH versions and not touching the outage days.
     Returns a table (one row per series: shift, corr, n_weeks, pass) and `vol`, the ratio of
@@ -242,7 +242,7 @@ def gdelt_weekly(gd: pd.DataFrame, weeks, switch: str = C.GDELT_SWITCH_DATE,
 
     Steps:
       1. Pick the right feed per day (backfile before Apr 2013, daily after; stale rows merged).
-      2. If `v2` (GDELT 2.0 rows) is given: fill 1.0's outage days from 2.0, level-shifted (decided 2026-11-23).
+      2. If `v2` (GDELT 2.0 rows) is given: fill 1.0's outage days from 2.0, level-shifted.
       3. Sum numerators and denominators per week, THEN divide: share = sum(Iran articles) / sum(all
          articles). This weights busy news days more than an average of daily shares would.
       4. A week with no GDELT day at all (only the week ending 2025-06-27) takes the previous week's values
@@ -317,7 +317,7 @@ def intraday_weekly(daily: pd.DataFrame, weeks, first_week: str = C.HOURLY_SAMPL
     rv_gk        = sum over days of the Garman-Klass variance plus the opening gap, in %^2:
                    1e4 x [(ln O_d - ln C_{d-1})^2 + 0.5 (ln H_d - ln L_d)^2 - (2 ln 2 - 1)(ln C_d - ln O_d)^2]
                    with C_{d-1} the previous daily row's close.
-    All four are NaN before `first_week` (decided: 2013-06-07, the start of clean data). From it on, a week
+    All four are NaN before `first_week` (2013-06-07, the start of clean data). From it on, a week
     with no hourly return raises: its overnight/weekend gap return would otherwise land in the next week.
     """
     d = daily.sort_values("date").reset_index(drop=True)

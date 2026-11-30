@@ -1,4 +1,4 @@
-"""One-step-ahead Markov-switching forecaster (spec §8.6). Filtered probabilities only, never smoothed."""
+"""One-week-ahead Markov-switching forecasts. Filtered probabilities only, never smoothed."""
 
 from dataclasses import dataclass
 
@@ -82,8 +82,6 @@ def _coef(params: pd.Series, k: int, i: int) -> float:
 
 def one_step(fit, design, thr: float) -> OneStep:
     """Forecast week T+1 from the fit's origin T (design.x_next, design.z_next)."""
-    if fit.spec.kind == "mshar":
-        raise NotImplementedError("E1 is built in Plan 3")
     model, pr = fit.model, fit.params
     xi = np.asarray(model.filter(pr.values).filtered_marginal_probabilities, dtype=float)[-1]
     z = None if design.z_next is None else design.z_next.values[None, :]

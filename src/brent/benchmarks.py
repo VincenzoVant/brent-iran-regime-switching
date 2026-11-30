@@ -1,4 +1,4 @@
-"""Linear benchmarks (spec §8.7): HAR family, GARCH(1,1)-t, random walk. GARCH-t-X (spec §8.7)."""
+"""Linear benchmark models: HAR family (also on log RV), GARCH(1,1)-t, GARCH-t-X, EGARCH and the random walk."""
 
 from __future__ import annotations
 
@@ -164,6 +164,7 @@ def garchx_loglike(theta, r, X, h1: float) -> float:
 
 
 def _garchx_names(x_names) -> list:
+    """GARCH-X parameter names in theta order."""
     return ["mu", "omega", "alpha", "beta", *[f"gamma_{c}" for c in x_names], "nu"]
 
 
@@ -300,6 +301,7 @@ def egarch_loglike(theta, r, X, lh1) -> float:
 
 
 def _egarch_fit(r, Xv, lh1, th0):
+    """One bounded L-BFGS-B fit of the EGARCH-X log-likelihood from start th0."""
     k = Xv.shape[1]
     bounds = [(None, None), (-5, 5), (-2, 2), (-2, 2), (-0.999, 0.999), *[(-2, 2)] * k, (2.05, 100)]
     with np.errstate(all="ignore"):
@@ -345,14 +347,15 @@ def model_forecast(name, panel, end, state) -> dict:
     t0 = time.perf_counter()
     end = pd.Timestamp(end)
     iran = state.get("iran_var", C.IRAN_VAR)
+    ctl, ovx = tuple(C.X_CONTROLS), tuple(C.X_CONTROLS_OVX)
+    # HAR models: name -> (RV column, extra regressors, sample start)
     har = {"HAR": ("rv", (), C.SAMPLE_START),
            "HAR_h": (C.X_RV_COL, (), C.X_SAMPLE_START),
-           "HARX_C": (C.X_RV_COL, tuple(C.X_CONTROLS), C.X_SAMPLE_START),
-           "HARX_CI": (C.X_RV_COL, tuple(C.X_CONTROLS) + (iran,), C.X_SAMPLE_START)}
-    ctl = tuple(C.X_CONTROLS)
-    har.update({"HAR_hd": (C.X_RV_COL, (), C.X_SAMPLE_START),
-                "HARX_CO": (C.X_RV_COL, tuple(C.X_CONTROLS_OVX), C.X_SAMPLE_START),
-                "HARX_CIO": (C.X_RV_COL, tuple(C.X_CONTROLS_OVX) + (iran,), C.X_SAMPLE_START)})
+           "HARX_C": (C.X_RV_COL, ctl, C.X_SAMPLE_START),
+           "HARX_CI": (C.X_RV_COL, ctl + (iran,), C.X_SAMPLE_START),
+           "HAR_hd": (C.X_RV_COL, (), C.X_SAMPLE_START),
+           "HARX_CO": (C.X_RV_COL, ovx, C.X_SAMPLE_START),
+           "HARX_CIO": (C.X_RV_COL, ovx + (iran,), C.X_SAMPLE_START)}
     log_har = {"HAR_log": "HAR", "HAR_h_log": "HAR_h", "HARX_C_log": "HARX_C", "HARX_CI_log": "HARX_CI"}
     if name in log_har:
         rv_col, xv, start = har[log_har[name]]

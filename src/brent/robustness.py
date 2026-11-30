@@ -1,4 +1,4 @@
-"""Robustness checks (spec §7.8): run builders, variant fits, OOS comparisons, placebo and budget helpers.
+"""Robustness checks (notebook 09): run builders, variant fits, OOS comparisons, placebo and budget helpers.
 
 `run_specs` is the single place that defines every robustness model name. A robustness run never writes over
 a main-run file (`guard_run_id`) and never reaches the 2026 holdout (`guard_oos_targets`). Placebo shifts wrap
@@ -26,9 +26,9 @@ RESERVED_RUNS = {"main", "timing"}
 
 # (big, small): each variant adds Iran variables to the M2-type model on the SAME sample (Clark-West applies)
 NESTED_PAIRS = {("M3_alt", "M2_alt"), ("M3_aigpr", "M2"), ("M3_geo", "M2"), ("M3tone", "M2"),
-                ("M3_ovx", "M2_ovx"), ("M3_hctrl", "M2_hctrl"), ("MSHAR_CI", "MSHAR_C")}
+                ("M3_ovx", "M2_ovx"), ("M3_hctrl", "M2_hctrl")}
 
-# overnight OOS queue (spec §7.8 item 11) and the order in which runs are cut when time is short [plan call]
+# order of the long OOS runs, and the order in which runs are cut when time is short
 RUN_ORDER = ["ar_alt", "hourly_ctrl", "aigpr", "tone", "gdelt_geo", "ovx", "placebo"]
 CUT_ORDER = ["placebo", "tone", "ovx", "gdelt_geo", "aigpr", "hourly_ctrl"]
 # final statuses, plus "not run" (a check that never started; notebook 09 section 16 fills these in)
@@ -67,7 +67,7 @@ def run_specs(run: str, phi_switching: bool, variant: str = C.M3_VARIANT,
     A first fit from scratch at 2018-12-28 otherwise lands at a degenerate optimum (team ruling 2026-11-27):
     - aigpr, gdelt_geo, tone, placebo_<k>: `M1_nest`, `M2_nest` (the main M1 and M2);
     - hourly_ctrl, ovx: `M1_hctrl` / `M1_ovx` (M1 on the run's own sample start and z-score window);
-    - ar_alt and mshar already are complete chains. The parents are starting points only, never compared.
+    - ar_alt is a complete chain already. The parents are starting points only, never compared.
     `oos.run_oos` finds each parent with `ms.nest_parent`, so the order of the list is the fitting order.
     """
     base = ms.make_specs(phi_switching, variant)
@@ -95,8 +95,6 @@ def run_specs(run: str, phi_switching: bool, variant: str = C.M3_VARIANT,
         s = ms.make_specs(phi_switching, variant, controls=controls)
         keys = ("M1", "M2", "M3") if with_parents else ("M2", "M3")
         return [replace(s[k], name=f"{k}_{tag}", std_window=tuple(window), start=start) for k in keys]
-    if run == "mshar":
-        return list(ms.make_mshar_specs(variant).values())
     raise ValueError(f"unknown robustness run '{run}'")
 
 

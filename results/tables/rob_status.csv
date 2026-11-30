@@ -1,0 +1,21 @@
+check,status,note
+hourly_ctrl,done,"beta +0.427 (p 0.201), LR p 0.164"
+aigpr,done,"beta -0.174 (p 0.551), LR p 0.542"
+tone,done,"M3toneL LR p 0.029; M3gold LR p 0.453; M3toneL: iran_tone level has GDELT step breaks, a significant LR is likely spurious"
+ar,done,"phi_switching=True: beta +0.214 (p 0.456), LR p 0.496"
+distribution,done,mixture vs tails table and figure
+iran_mean,done,theta -0.043 (p 0.680); LR p 0.680
+ovx,done,"beta +0.015 (p 0.949), LR p 0.948, n 972"
+gdelt_geo,done,"beta +0.254 (p 0.364), LR p 0.414"
+post2013,done,"beta with dummy +0.508 (p 0.090), LR p 0.133"
+E1,not run,"optional extension, not built in this notebook"
+placebo,done,"200 shifts, placebo p = 0.617, 0 negative LRs"
+harx_placebo,done,"200 shifts, p in-sample 0.149, p OOS 0.955; F identity ok; QLIKE identity ok"
+student_t,cut,stated as a limitation
+oos_ar_alt,done,"evaluated on 365 weeks: M1_alt vs M1 gain +0.0023, DM p 0.468"
+oos_aigpr,done,"evaluated on 365 weeks: M3_aigpr vs M2 gain +0.0036, DM p 0.919"
+oos_gdelt_geo,done,"evaluated on 365 weeks: M3_geo vs M2 gain +0.0127, DM p 0.735"
+oos_ovx,done,"evaluated on 365 weeks: M3_ovx vs M2_ovx gain -0.0124, DM p 0.005"
+oos_hourly_ctrl,done,"evaluated on 365 weeks: M3_hctrl vs M2_hctrl gain -0.0164, DM p 0.017"
+oos_tone,done,"evaluated on 365 weeks: M3tone vs M2 gain -0.0125, DM p 0.745"
+oos_placebo,done,"20 runs, placebo p = 0.476"

@@ -1,4 +1,4 @@
-"""Shared figure helpers (spec §8.11). Plan 3 adds the evaluation and event plots.
+"""Shared figure helpers: style, palette, evaluation plots and event plots.
 
 Two rules for every figure in the project:
   - inline in notebooks at 100 dpi (keeps the committed notebooks small);
@@ -13,6 +13,7 @@ import numpy as np
 import pandas as pd
 
 from brent import paths
+from brent.events import EVENT_MODELS, MS_MODELS
 from brent.weekly import week_ending
 
 SAVE_DPI = 150
@@ -154,12 +155,10 @@ def placebo_hist(panels: dict, xlabel: str):
 
 
 # =====================================================================================
-# Event figures (spec 7.7)
+# Event figures (notebook 08)
 # =====================================================================================
 
 NO_OOS_NOTE = "no OOS forecast: event in training window"
-_EV_MODELS = ("M1", "M2", "M3", "HARX_C_log", "GARCHX_CO", "HAR_h")   # same as events.EVENT_MODELS
-_EV_MS = ("M1", "M2", "M3")
 
 
 def _by_k(tbl, model, col) -> pd.Series:
@@ -170,6 +169,7 @@ def _by_k(tbl, model, col) -> pd.Series:
 
 
 def _note(ax) -> None:
+    """Grey "no OOS forecast" note in the middle of the panel."""
     ax.text(0.5, 0.5, NO_OOS_NOTE, transform=ax.transAxes, ha="center", va="center", color="grey")
 
 
@@ -193,7 +193,7 @@ def event_window_plot(event_id: str, tbl: pd.DataFrame):
     hold = len(t) > 0 and bool(t["holdout"].iloc[0])
     # 1: in-sample filtered P(H)
     ax = axes[0]
-    for m in _EV_MS:
+    for m in MS_MODELS:
         _line(ax, _by_k(t, m, "filt_P_H"), m)
     ax.set(title=event_id + (" (holdout, not in the test)" if hold else ""),
            ylabel="in-sample filtered P(H)", ylim=(-0.02, 1.02))
@@ -201,7 +201,7 @@ def event_window_plot(event_id: str, tbl: pd.DataFrame):
     # 2: OOS pi_H at the target week
     ax = axes[1]
     has = False
-    for m in _EV_MS:
+    for m in MS_MODELS:
         has |= _line(ax, _by_k(t, m, "oos_pi_H"), m)
     ax.set(ylabel="P(high vol in week k),\nforecast at end of week k-1", ylim=(-0.02, 1.02))
     if not has:
@@ -212,7 +212,7 @@ def event_window_plot(event_id: str, tbl: pd.DataFrame):
     if act.notna().any():
         ax.fill_between(act.index, act.values, act.min() / 2, color="#d9d9d9", label="actual RV")   # grey area: what happened
     has = False
-    for m in _EV_MODELS:
+    for m in EVENT_MODELS:
         has |= _line(ax, _by_k(t, m, "var_fc"), m)
     if act.notna().any() or has:
         ax.set_yscale("log")
@@ -223,7 +223,7 @@ def event_window_plot(event_id: str, tbl: pd.DataFrame):
     # 4: weekly QLIKE
     ax = axes[3]
     has = False
-    for m in _EV_MODELS:
+    for m in EVENT_MODELS:
         has |= _line(ax, _by_k(t, m, "qlike"), m)
     ax.set(ylabel="weekly QLIKE")
     ax.legend(fontsize=7, ncol=2) if has else _note(ax)
@@ -249,7 +249,7 @@ def events_grid(tbl: pd.DataFrame):
     fig, axes = plt.subplots(4, 3, figsize=(11, 10), sharex=True, sharey=True)
     for ax, ev in zip(axes.ravel(), ids):
         t = tbl[tbl["event_id"] == ev]
-        for m in _EV_MS:
+        for m in MS_MODELS:
             _line(ax, _by_k(t, m, "filt_P_H"), m)
         ax.axvline(0, color=_EVENT_COLOR, ls=":", lw=1)
         ax.set_title(ev + (" (holdout, not in the test)" if bool(t["holdout"].iloc[0]) else ""), fontsize=8)

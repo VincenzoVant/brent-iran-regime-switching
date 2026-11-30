@@ -1,10 +1,10 @@
-"""Event table and factual market checks for the Iran events (spec 7.7, plan 3 task 4).
+"""Event table and factual Brent market checks for the Iran events (notebook 08).
 
 `event_table` lines up, for each event, the weeks k = -4..+4 around the event week (the Saturday->Friday
 week that contains the event, via `weekly.week_ending`) with: the in-sample filtered P(H), the out-of-sample
 forecasts that TARGET each week, the QLIKE of the variance forecast, and the Iran news variables.
 The Brent helpers (`weekly_change_rank`, `peak_after`, `reaction_day`, `move`) only check dates and
-market moves; they compare nothing against claims of any earlier pitch.
+market moves.
 """
 
 from __future__ import annotations

@@ -1,4 +1,4 @@
-"""Markov-switching specifications and fitting (spec §8.4)."""
+"""Markov-switching model specifications (M1, M2, M3 and variants) and fitting."""
 
 import time
 import warnings
@@ -44,21 +44,6 @@ def make_specs(phi_switching: bool, variant: str | None = None,
         "M2": MSSpec("M2", controls, (), False, phi_switching, controls_only_NH=co),
         "M3": MSSpec("M3", controls + (iran_var,), (iran_var,), variant == "constrained", phi_switching,
                      controls_only_NH=co),
-    }
-
-
-def make_mshar_specs(variant: str = C.M3_VARIANT) -> dict[str, MSSpec]:
-    """E1 Markov-switching HAR specs (spec §7.8): MSHAR_C (gpr, vix in the TVTP) and MSHAR_CI (+ iran_gdelt).
-
-    H = the regime with the higher intercept (canonical_by="const"); sample and z-scores on the hourly window.
-    The Iran slope is N->H only when variant == "constrained" (controls follow C.CONTROLS_ONLY_NH as in make_specs).
-    """
-    common = dict(phi_switching=False, kind="mshar", canonical_by="const",
-                  std_window=tuple(C.STANDARDIZE_WINDOW_HOURLY), start=C.HOURLY_SAMPLE_START)
-    return {
-        "MSHAR_C": MSSpec("MSHAR_C", ("gpr", "vix"), (), False, **common),
-        "MSHAR_CI": MSSpec("MSHAR_CI", ("gpr", "vix", "iran_gdelt"), ("iran_gdelt",), variant == "constrained",
-                           **common),
     }
 
 

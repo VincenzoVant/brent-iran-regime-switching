@@ -1,4 +1,4 @@
-"""In-sample tests and fits: LR, Wald, parametric bootstrap, model ladder, coefficient tables (spec §8.9)."""
+"""In-sample tests and fits: LR, Wald, parametric bootstrap, placebo, model ladder, coefficient tables."""
 
 from dataclasses import replace
 from math import comb
@@ -95,7 +95,7 @@ def placebo_fit(panel, m2, k: int, window: tuple[str, str], seed: int) -> float:
     """Log-likelihood of M3 with iran_gdelt rolled by k weeks inside `window` (k = 0: the actual M3 fit).
 
     M3 = m2's spec plus iran_gdelt (N->H only if C.M3_VARIANT == "constrained"), fitted on end = window[1] with
-    a fresh search plus the nesting start from m2 (same call as fit_ladder, so k = 0 reproduces notebook 04).
+    a fresh search plus the nesting start from m2 (same call as fit_ladder, so k = 0 reproduces the RQ2 fit).
     """
     spec = ms.with_iran(replace(m2.spec, iran_only_NH=C.M3_VARIANT == "constrained"), (C.IRAN_VAR,), "M3")
     p = _with_shifted(panel, C.IRAN_VAR, k, window)
@@ -139,11 +139,6 @@ def placebo_harx(panel, n_shifts: int, seed: int, window=(C.HOURLY_SAMPLE_START,
         g = R.harx_gain(_with_shifted(panel, C.IRAN_VAR, int(k), window), C.IRAN_VAR, window, oos_targets, cache)
         rows.append({"k": int(k), "lr_insample": g["lr_insample"], "qlike_gain_oos": g["qlike_gain_oos"]})
     return pd.DataFrame(rows, columns=["k", "lr_insample", "qlike_gain_oos"])
-
-
-def _sm_name(model, readable: str) -> str:
-    """statsmodels parameter name for a readable name."""
-    return ms.readable_to_sm(model)[readable]
 
 
 def _fit_plain(spec, model, seed):

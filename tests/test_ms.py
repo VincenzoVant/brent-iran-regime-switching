@@ -433,19 +433,6 @@ def test_warm_constrained_path_counts_warnings(small, ladder, monkeypatch):
     assert not w.converged and w.n_warnings >= 2                   # main run + 1 restart, both failed
 
 
-# --- Plan 3, Task 8: Markov-switching HAR specs (E1) ---
-def test_make_mshar_specs_fields():
-    s = ms.make_mshar_specs("constrained")
-    assert list(s) == ["MSHAR_C", "MSHAR_CI"]
-    assert s["MSHAR_C"].kind == "mshar" and s["MSHAR_CI"].iran_vars == ("iran_gdelt",)
-    assert s["MSHAR_C"].tvtp_vars == ("gpr", "vix") and s["MSHAR_C"].iran_vars == ()
-    assert s["MSHAR_CI"].tvtp_vars == ("gpr", "vix", "iran_gdelt")
-    assert s["MSHAR_CI"].canonical_by == "const" and s["MSHAR_CI"].start == C.HOURLY_SAMPLE_START
-    assert s["MSHAR_CI"].std_window == C.STANDARDIZE_WINDOW_HOURLY and not s["MSHAR_CI"].phi_switching
-    assert s["MSHAR_CI"].iran_only_NH and not ms.make_mshar_specs("iran_both_logits")["MSHAR_CI"].iran_only_NH
-    assert ms.make_mshar_specs()["MSHAR_CI"].iran_only_NH == (C.M3_VARIANT == "constrained")
-
-
 def test_mslog_specs_share_transitions_with_m1_m3():
     a, b = ms.make_specs(False), ms.make_mslog_specs()
     for k in ("M1", "M2", "M3"):

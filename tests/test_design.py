@@ -68,10 +68,6 @@ def test_m1_has_no_z(sim_panel):
     d = D.build_design(sim_panel(n=1140), spec("M1"), "2018-12-28")
     assert d.Z is None and d.z_next is None
 
-def test_mshar_not_built_here(sim_panel):
-    with pytest.raises(NotImplementedError):
-        D.build_design(sim_panel(n=1140), spec(kind="mshar"), "2018-12-28")
-
 def test_har_design_rows_and_x_next(sim_panel):
     p = sim_panel(n=1140); P = p.set_index("date"); rv = P["rv"]
     X, y, x_next = D.har_design(p, "2018-12-28", rv_col="rv", x_vars=("gpr",))

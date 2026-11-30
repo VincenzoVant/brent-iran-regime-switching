@@ -1,4 +1,4 @@
-"""Expanding-window out-of-sample loop with checkpoints, resume, assembly and guards (spec §8.8, §9.2, §9.4).
+"""Expanding-window out-of-sample loop with checkpoints, resume, assembly and guards.
 
 Checkpoints: results/checkpoints/<run>_{forecasts,params,fitlog}.csv, appended after every origin (in that
 order); the fitlog rows mark an origin as complete. Every row carries `settings_hash`.
@@ -292,7 +292,7 @@ def run_oos(panel, run_id, ms_specs, benchmarks=None, origins=None, iran_var=Non
     origins=None means origins(C.VALID[0], C.FREEZE_DATE). max_origins stops after that many new origins.
     """
     if C.PHI_SWITCHING is None:
-        raise ValueError("C.PHI_SWITCHING is None: decide it in notebook 03 first")
+        raise ValueError("C.PHI_SWITCHING is None: set it in config.py first (notebook 03)")
     benchmarks = C.BENCHMARKS_MAIN if benchmarks is None else benchmarks
     iran_var = C.IRAN_VAR if iran_var is None else iran_var
     bms = tuple(benchmarks)
@@ -450,22 +450,20 @@ def run_oos(panel, run_id, ms_specs, benchmarks=None, origins=None, iran_var=Non
             print(f"origin {iso}: {n} origins, {time.perf_counter() - t_start:.0f} s, {n_bad} non-converged fits")
 
 
-def _read_num(path, **kw) -> pd.DataFrame:
-    """Read a checkpoint (pandas 3's default float parser round-trips to_csv output exactly)."""
-    return pd.read_csv(path, **kw)
-
-
 def assemble(run_id) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
-    """Checkpoints -> forecasts (spec §9.2), params (wide) and fitlog; writes them to results/."""
+    """Checkpoints -> forecasts (long), params (wide) and fitlog; writes them to results/.
+
+    Plain pd.read_csv is enough: pandas 3's default float parser reads to_csv output back exactly.
+    """
     files = _ckpt(run_id)
     txt = {"origin": str, "settings_hash": str}
-    log = _read_num(files["fitlog"], dtype={**txt, "restart_reason": str})
+    log = pd.read_csv(files["fitlog"], dtype={**txt, "restart_reason": str})
     cnt = log.groupby("origin")["model"].size()
     done = set(cnt.index[cnt == log["model"].nunique()])      # origins with a complete fitlog
     log = log[log["origin"].isin(done)].reset_index(drop=True)
-    fc = _read_num(files["forecasts"], dtype={**txt, "date": str})
+    fc = pd.read_csv(files["forecasts"], dtype={**txt, "date": str})
     fc = fc[fc["origin"].isin(done)].reset_index(drop=True)
-    pl = _read_num(files["params"], dtype=txt)
+    pl = pd.read_csv(files["params"], dtype=txt)
     pl = pl[pl["origin"].isin(done)]
     fc = fc[FC_COLS].copy()
     fc["date"], fc["origin"] = pd.to_datetime(fc["date"]), pd.to_datetime(fc["origin"])
@@ -489,7 +487,7 @@ def assemble(run_id) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
 
 def load_forecasts(run_id, with_actuals=True) -> pd.DataFrame:
     """Read results/forecasts/forecasts_<run>.csv; optionally join the actuals from the weekly panel."""
-    f = _read_num(paths.FORECASTS / f"forecasts_{run_id}.csv")
+    f = pd.read_csv(paths.FORECASTS / f"forecasts_{run_id}.csv")
     f["date"], f["origin"] = pd.to_datetime(f["date"]), pd.to_datetime(f["origin"])
     if not with_actuals:
         return f
@@ -504,7 +502,7 @@ def load_forecasts(run_id, with_actuals=True) -> pd.DataFrame:
 
 
 def fake_forecasts(panel, models=None) -> pd.DataFrame:
-    """Schema-correct dummy forecasts over all 723 targets (run = "fake"); the caller saves it.
+    """Schema-correct dummy forecasts over all 723 targets (run = "fake"), used by the tests.
 
     models=None means ("M1", "M2", "M3") + C.BENCHMARKS_MAIN at call time.
 

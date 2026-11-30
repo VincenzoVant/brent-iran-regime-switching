@@ -1,4 +1,4 @@
-"""Design matrices (spec §8.5, §9.3). The only place (with weekly.py) where lags and z-scores happen.
+"""Design matrices for every model. The only place (with weekly.py) where lags and z-scores happen.
 
 Row t of X and Z holds values dated t-1; x_next / z_next hold values dated at the origin T,
 for the forecast of week T+1. Rows dated after `end` are never read.
@@ -83,8 +83,6 @@ def _z(P: pd.DataFrame, vars, stats: pd.DataFrame) -> pd.DataFrame:
 
 def build_design(panel: pd.DataFrame, spec: MSSpec, end) -> Design:
     """Design for an MS-AR spec (kind "mslog": on log RV) with data up to the origin `end`."""
-    if spec.kind == "mshar":
-        raise NotImplementedError("E1 is built in Plan 3")
     P = _indexed(panel, end)
     tv, mx = tuple(spec.tvtp_vars), tuple(spec.mean_exog)
     ycol, lagname = ("log_rv", "y_lag") if spec.kind == "mslog" else ("r", "r_lag")   # mslog models log RV

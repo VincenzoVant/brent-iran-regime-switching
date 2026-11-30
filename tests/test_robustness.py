@@ -140,7 +140,7 @@ def test_placebo_pvalue_exact_and_ties_count():
 
 def test_run_specs_names_and_fields():
     s = {r: R.run_specs(r, phi_switching=True) for r in ("ar_alt", "aigpr", "gdelt_geo", "ovx", "hourly_ctrl",
-                                                          "tone", "mshar")}
+                                                          "tone")}
     assert [x.name for x in s["ar_alt"]] == ["M1_alt", "M2_alt", "M3_alt"]
     assert all(x.phi_switching is False for x in s["ar_alt"])
     assert all(x.phi_switching is True for x in R.run_specs("ar_alt", phi_switching=False))
@@ -154,7 +154,6 @@ def test_run_specs_names_and_fields():
     assert s["hourly_ctrl"][0].std_window == C.STANDARDIZE_WINDOW_HOURLY
     assert "log_rv_hourly" in s["hourly_ctrl"][1].tvtp_vars and s["hourly_ctrl"][1].start == C.HOURLY_SAMPLE_START
     assert s["tone"][0].iran_vars == C.IRAN_TONE_VARS and [x.name for x in s["tone"]] == ["M3tone"]
-    assert [x.name for x in s["mshar"]] == ["MSHAR_C", "MSHAR_CI"]
     pl = R.run_specs("placebo_3", phi_switching=False)
     assert [x.name for x in pl] == ["M3"] and pl[0].iran_vars == ("iran_placebo",)
     assert all(x.controls_only_NH == C.CONTROLS_ONLY_NH for v in s.values() for x in v)
@@ -164,9 +163,8 @@ def test_run_specs_names_and_fields():
 
 def test_run_specs_with_parents_gives_a_nesting_chain():
     """with_parents=True (OOS runs): every variant model has its nesting parent earlier in the list, on the same
-    sample start and z-score window, and the variant specs themselves are unchanged (mshar, the optional E1,
-    has no M1-type parent: MSHAR_C starts from scratch)."""
-    for run in ("ar_alt", "aigpr", "gdelt_geo", "ovx", "hourly_ctrl", "tone", "mshar", "placebo_7"):
+    sample start and z-score window, and the variant specs themselves are unchanged."""
+    for run in ("ar_alt", "aigpr", "gdelt_geo", "ovx", "hourly_ctrl", "tone", "placebo_7"):
         plain = R.run_specs(run, phi_switching=False)
         full = R.run_specs(run, phi_switching=False, with_parents=True)
         assert full[-len(plain):] == plain                                   # variants unchanged, parents first
@@ -187,7 +185,7 @@ def test_run_specs_with_parents_gives_a_nesting_chain():
 
 def test_nested_pairs_match_run_specs():
     """Each NESTED_PAIRS (big, small) pair: same sample/start and the small model's TVTP vars inside the big one's."""
-    specs = {x.name: x for r in ("ar_alt", "aigpr", "gdelt_geo", "ovx", "hourly_ctrl", "tone", "mshar")
+    specs = {x.name: x for r in ("ar_alt", "aigpr", "gdelt_geo", "ovx", "hourly_ctrl", "tone")
              for x in R.run_specs(r, phi_switching=False)}
     specs.update(ms.make_specs(False))
     for big, small in R.NESTED_PAIRS:

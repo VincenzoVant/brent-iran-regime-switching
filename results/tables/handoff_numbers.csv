@@ -1,0 +1,84 @@
+name,value,source_file,note
+qlike_M2_test,0.3861140630790354,vol_losses.csv,rv_hourly
+qlike_M3_test,0.3803633844854429,vol_losses.csv,rv_hourly
+qlike_M3_minus_M2_test,-0.0057506785935925175,vol_losses.csv,rv_hourly; negative = M3 better
+dm_qlike_p_M3_vs_M2_test,0.7229331155571224,vol_dm.csv,
+dm_qlike_p_M3_vs_HARX_CI_test,0.08924500843536895,vol_dm.csv,floored HARX_CI forecasts dominate some 2024 weeks
+dm_qlike_p_M3_vs_GARCHX_CI_test,3.3013465709450296e-05,vol_dm.csv,
+dm_qlike_p_HARX_CI_vs_HARX_C_test,0.08192606703014509,vol_dm.csv,floored HARX_CI forecasts dominate some 2024 weeks
+dm_qlike_p_GARCHX_CI_vs_GARCHX_C_test,0.017346233098206317,vol_dm.csv,
+cw_p_M3_vs_M2_test,0.05028979566731345,vol_cw_gw.csv,
+cw_p_HARX_CI_vs_HARX_C_test,0.1958147623644685,vol_cw_gw.csv,
+cw_p_GARCHX_CI_vs_GARCHX_C_test,0.05513083456753862,vol_cw_gw.csv,
+gw_uncond_p_M3_vs_M2_test,0.7224087764212286,vol_cw_gw.csv,
+gw_cond_p_M3_vs_M2_test,0.5111301955419169,vol_cw_gw.csv,
+qlike_M2_holdout,0.39779838706941767,vol_losses.csv,rv_hourly
+qlike_M3_holdout,0.3854490097425122,vol_losses.csv,rv_hourly
+qlike_M3_minus_M2_holdout,-0.012349377326905442,vol_losses.csv,rv_hourly; negative = M3 better
+dm_qlike_p_M3_vs_M2_holdout,0.21879869755046827,vol_dm.csv,
+dm_qlike_p_M3_vs_HARX_CI_holdout,0.2714551481214955,vol_dm.csv,
+dm_qlike_p_M3_vs_GARCHX_CI_holdout,0.9375575979797406,vol_dm.csv,
+dm_qlike_p_HARX_CI_vs_HARX_C_holdout,0.12148855120495007,vol_dm.csv,
+dm_qlike_p_GARCHX_CI_vs_GARCHX_C_holdout,0.7806868408723024,vol_dm.csv,
+cw_p_M3_vs_M2_holdout,0.276570091220242,vol_cw_gw.csv,
+cw_p_HARX_CI_vs_HARX_C_holdout,0.11185766683208054,vol_cw_gw.csv,
+cw_p_GARCHX_CI_vs_GARCHX_C_holdout,0.6765815286045926,vol_cw_gw.csv,
+gw_uncond_p_M3_vs_M2_holdout,0.2150128230613039,vol_cw_gw.csv,
+gw_cond_p_M3_vs_M2_holdout,0.41300061660510023,vol_cw_gw.csv,
+best_original_model,GARCHX_CI,best_original.csv,"best original model on the test weeks (Model Confidence Set, notebook 06)"
+best_original_test_qlike,0.23643415053016056,best_original.csv,GARCHX_CI
+mcs10_test_n_in_set,10,vol_mcs.csv,"of 11 models, 10% level, test weeks"
+mcs10_test_members,"GARCHX_CI, HARX_C, HAR_h, RW_RV, GARCHX_C, HARX_CI, M3, M2, M1, GARCH_t",vol_mcs.csv,"10% level, test weeks"
+qlike_RW_RV_test,0.25674676451290024,vol_losses.csv,rv_hourly
+dm_qlike_p_GARCHX_CI_vs_RW_RV_test,0.3603476462946215,vol_dm.csv,
+dm_qlike_p_M3_vs_RW_RV_test,0.007947305979401933,vol_dm.csv,
+stress_test_known_in_advance_best_model,RW_RV,vol_stress.csv,lowest mean QLIKE in 37 stressed weeks
+stress_test_known_in_advance_M3_vs_M2_p,0.09129957051693983,vol_stress.csv,DM p-value of M3 vs M2 (QLIKE)
+stress_test_after_the_fact_best_model,HARX_C,vol_stress.csv,lowest mean QLIKE in 37 stressed weeks
+stress_test_after_the_fact_M3_vs_M2_p,0.06572866776058925,vol_stress.csv,DM p-value of M3 vs M2 (QLIKE)
+stress_combined_known_in_advance_best_model,GARCH_t,vol_stress.csv,lowest mean QLIKE in 41 stressed weeks
+stress_combined_known_in_advance_M3_vs_M2_p,0.037364857754732465,vol_stress.csv,DM p-value of M3 vs M2 (QLIKE)
+stress_combined_after_the_fact_best_model,HARX_C,vol_stress.csv,lowest mean QLIKE in 41 stressed weeks
+stress_combined_after_the_fact_M3_vs_M2_p,0.06208380705792715,vol_stress.csv,DM p-value of M3 vs M2 (QLIKE)
+n_tests_vol_dm,252,vol_dm.csv,rows = tests run; no p-value is adjusted
+n_tests_vol_cw_gw,45,vol_cw_gw.csv,rows = tests run; no p-value is adjusted
+n_tests_total,297,vol_dm.csv + vol_cw_gw.csv,"DM + Clark-West + Giacomini-White, all measures and windows"
+M3_weeks_not_converged,0,fitlog_main.csv,of 723 origins
+M3_weeks_degenerate,0,fitlog_main.csv,of 723 origins
+MS_fits_degenerate_all,0,fitlog_main.csv,"M1, M2, M3 together"
+rq2_LR_M3_vs_M2_lr_raw,0.47192555266246927,rq2_lr_tests.csv,
+rq2_LR_M3_vs_M2_stat,0.47192555266246927,rq2_lr_tests.csv,
+rq2_LR_M3_vs_M2_pvalue,0.492102655540825,rq2_lr_tests.csv,
+rq2_beta_iran_coef,0.22048082499373556,rq2_coefficients.csv,calm -> turbulent
+rq2_beta_iran_z,0.7683387162261661,rq2_coefficients.csv,calm -> turbulent
+rq2_beta_iran_p,0.4422859789002308,rq2_coefficients.csv,calm -> turbulent
+placebo_p_insample,0.6169154228855721,placebo_insample.csv,B = 200
+placebo_p_oos,0.47619047619047616,placebo_oos.csv,B = 20
+placebo_p_harx_insample,0.14925373134328357,placebo_harx.csv,B = 200
+placebo_p_harx_oos,0.9552238805970149,placebo_harx.csv,B = 200; dominated by floored 2024 HARX_CI weeks
+final_winner,HARX_C_log,final_winner.csv,best model on the test weeks (notebook 07)
+final_winner_test_qlike,0.20562068038892878,final_winner.csv,HARX_C_log
+final_winner_holdout_qlike,0.4271583279549178,final_winner.csv,HARX_C_log
+final_winner_holdout_rank,18,final_winner.csv,of 32 models in 2026 (1 = best)
+final_winner_vs_GARCHX_CI_dm_p_test,0.008663131298782835,ft_winner_dm.csv,DM test on QLIKE
+final_winner_vs_GARCHX_CI_dm_p_holdout,0.592733866201354,ft_winner_dm.csv,DM test on QLIKE
+GARCHX_CO_qlike_test,0.2358431144773369,ft_losses.csv,GARCH-X + OVX
+GARCHX_CO_qlike_holdout,0.3630573491680305,ft_losses.csv,GARCH-X + OVX
+GARCHX_CO_vs_GARCHX_C_dm_p_test,0.7150160099949301,ft_part1_dm.csv,"GARCH-X + OVX vs GARCH-X (controls only), DM test on QLIKE"
+GARCHX_CO_vs_GARCHX_C_dm_p_holdout,0.007637649050544964,ft_part1_dm.csv,"GARCH-X + OVX vs GARCH-X (controls only), DM test on QLIKE"
+COMBO_test_qlike,0.2562871651978266,ft_losses.csv,combination of M3 and GARCH-X
+COMBO_weight_on_M3,0.3,spec_freeze_tuned.json,weight on M3; the rest goes to GARCHX_CI (chosen on the validation weeks)
+ft_mcs_n_in_set,32,ft_mcs.csv,"of 32 models, 10% level, test weeks"
+events_n_total,12,event_table.csv,Iran and non-Iran events
+events_n_iran,9,event_table.csv,
+events_iran_turned_turbulent,3,event_table.csv,"Iran events where M3's filtered P(turbulent) is above 0.5 in a week from k = 0 to +4: hormuz_2026, iran_israel_oct2024, israel_iran_2025"
+events_best_model_event_week,M3,event_table.csv,lowest mean QLIKE (0.687) over 7 Iran events 2018-2025
+events_best_model_weeks_0_to_4,HARX_C_log,event_table.csv,lowest mean QLIKE (0.413) over 7 Iran events 2018-2025
+events_best_model_hormuz_2026_event_week,GARCHX_CO,event_table.csv,lowest QLIKE (1.465) in the 2026 holdout event week
+brent_peak_close_after_2026-02-27,138.21,deck_fact_checks.csv,date 2026-04-07
+brent_week_2026-03-06_log_change_pct,29.445939096942375,deck_fact_checks.csv,log % change; rank 1 of 2041 (1 = largest gain)
+brent_week_2026-03-06_rank,1,deck_fact_checks.csv,of 2041 weeks (1 = largest gain)
+robustness_checks_done,18,rob_status.csv,
+robustness_checks_cut,1,rob_status.csv,
+robustness_checks_in_sample_only,0,rob_status.csv,
+robustness_checks_not_run,1,rob_status.csv,

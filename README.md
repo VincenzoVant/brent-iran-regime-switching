@@ -1,38 +1,75 @@
 # Brent × Iran Regime-Switching
 
-MGTF 405 Business Forecasting — group final project (due **Mon Dec 7, 2026, 6 pm**).
+MGTF 405 Business Forecasting, Group 7 final project (due Mon Dec 7, 2026).
 
-Forecast next-week Brent volatility with a two-state Markov-switching AR(1) and test whether Iran-specific news (GDELT) explains or predicts switches into the high-volatility regime, beyond global geopolitical risk, VIX and lagged volatility.
+We model weekly Brent oil volatility with a **two-regime Markov-switching model**: a calm regime and a turbulent regime, where the chance of switching can depend on news. The news is the share of GDELT news articles about events where Iran is one of the actors, next to general geopolitical risk (GPR) and stock-market fear (VIX). Three research questions:
 
-## Design plan
+- **RQ1.** Does Brent switch between a calm and a turbulent regime? (notebook 03)
+- **RQ2.** Does Iran news push Brent from calm into turbulent, in sample? (notebook 04, checked in 09)
+- **RQ3.** Does Iran news improve out-of-sample volatility forecasts, and which model forecasts best? (notebooks 05 to 07)
 
-See [the project plan](<Plans/Brent-Iran Regime Switching - Feasibility and Plan.md>) (and the pitch deck `Plans/Brent-Iran_Pitch_Modern-Sage.pptx`) for the research questions, data sources, models, out-of-sample design, timeline and settled design decisions.
+## Headline findings
+
+- **Two regimes exist (RQ1).** The bootstrap test against one regime gives p = 0.005. The two regimes differ in volatility, and the carry-over of last week's return is the same in both.
+- **Iran news adds little (RQ2).** On 2005-2025 the Iran effect is +0.22 (p = 0.44) and the likelihood-ratio test of M3 vs M2 gives p = 0.49. General risk matters more: the controls are jointly significant (p = 0.023) and GPR is significant on its own (p = 0.014).
+- **Iran news does not forecast better (RQ3).** M3 (with Iran news) vs M2 (without): QLIKE loss 0.380 vs 0.386 on the 2019-2025 test period. Tests are not significant (Diebold-Mariano p = 0.72); the Clark-West test is borderline (p = 0.050).
+- **Simple linear models forecast better than the regime models.** The best original model is GARCH-X (QLIKE 0.236). The "next week = this week" baseline (0.257) beats every regime model. The final winner is a log HAR-X with GPR and VIX, without Iran news (test QLIKE 0.206), but it does not hold up in the 2026 holdout (rank 18 of 32).
+- **Nobody saw the shocks coming.** Around the Iran events, most did not cause turbulence, and no model's turbulence probability rose before a shock. It jumps a week later. In the 2026 holdout every working model does worse, the linear ones most. GARCH-X with OVX (oil volatility index) is the most consistent model across test and holdout.
+- **Known limit.** The log versions of M2 and M3 gave degenerate fits in some periods. We report this and do not refit.
+
+The full write-up with all numbers is in [`docs/findings.md`](docs/findings.md).
 
 ## Setup
 
 Uses [uv](https://docs.astral.sh/uv/) and Python 3.12.
 
 ```bash
-uv sync                                   # creates .venv and installs the `brent` package
-uv run pytest                             # all tests should pass before any notebook work
+uv sync          # creates .venv and installs the `brent` package
+uv run pytest -q # all tests should pass before any notebook work
 ```
 
-- **Kernel:** in VS Code pick `.venv/bin/python`.
-- **Only to re-download raw data (notebook 01):**
-  - `uv sync --group gdelt --group intraday` installs the Google BigQuery and Dukascopy libraries.
-  - GDELT needs your Google Cloud sandbox project id in a git-ignored `.env` file: `BRENT_GCP_PROJECT=<id>`. Never commit it.
-  - Node.js is only needed for the `npx dukascopy-node` fallback.
-- **Everyone else:** notebooks 02–09 run offline from the committed files in `data/raw/`. No Google account and no network needed.
-  - **One exception:** the Dukascopy intraday files (`data/raw/brent_intraday_*.csv`) are not committed. Before notebook 02, run `uv sync --group intraday`, then run section 5 of notebook 01 (a few minutes, no account needed). The committed `weekly_panel.csv` already contains the weekly hourly-RV columns, so notebooks 03–08 do not need this step.
+In VS Code or Jupyter, choose the kernel `.venv/bin/python`. Code lives in `src/brent/` (`config.py` holds every constant and decision). Notebooks are in `notebooks/`.
 
-Code lives in `src/brent/` (`config.py` holds every constant and decision). Notebooks are in `notebooks/`.
+## Data notes
 
-## Notebook 05: running the forecasts
+- **Notebook 01 is the only one that uses the internet.** By default it uses the frozen files already in `data/raw/` and prints `skip` for every download. All other notebooks run offline.
+- **Re-downloading GDELT** needs a Google Cloud project id in a git-ignored `.env` file: `BRENT_GCP_PROJECT=<id>`. Never commit it. Install the extra libraries with `uv sync --group gdelt --group intraday`.
+- **Dukascopy intraday files** (`data/raw/brent_intraday_daily.csv`, `brent_intraday_removed.csv`) are git-ignored. Notebook 01, section 5, recreates them (a few minutes, no account needed; `uv sync --group intraday`). The committed `data/processed/weekly_panel.csv` already holds the weekly hourly columns, so later notebooks do not need this step.
+- All data stops at Fri Nov 6, 2026 (the freeze date).
 
-`notebooks/05_oos_forecasts.ipynb` runs the expanding-window out-of-sample forecasts in four stages, chosen with the environment variable `BRENT_STAGE` (`timing` by default, then `validation`, `freeze`, `full`; `all` only re-displays saved results).
+## Run order
 
-- Start a long stage from a terminal, e.g. `BRENT_STAGE=full uv run jupyter nbconvert --to notebook --execute --inplace notebooks/05_oos_forecasts.ipynb`.
-- The run saves after every week in `results/checkpoints/` (git-ignored). If it is interrupted, run the same command again: it resumes. If a setting in `config.py` changed, the saved checkpoint is ignored and the run starts over.
-- The full run takes about 10–20 minutes (validation about 2–4 minutes). `results/forecasts/forecasts_main.csv`, `results/fits/params_main.csv` and `results/fits/fitlog_main.csv` are committed.
-- With `FORCE_OOS = False` the notebook loads these committed files and skips the run, then runs the checks.
-- Settings (`N_RESTARTS`, `RESTART_EVERY`, `M3_VARIANT`, `SPEC_FROZEN`, ...) are changed by hand in `config.py`; the notebook only tells you which line to set.
+Every notebook runs top to bottom with **Restart, then Run All**, in order 01 to 09. No environment variables are needed. Run times below are for a fresh clone (saved results are reused).
+
+| # | Notebook | What it does or answers | Run time | Main outputs |
+|---|---|---|---|---|
+| 01 | `01_fetch_data` | Gets and checks all raw data (FRED, GPR, GDELT, Dukascopy) | seconds (frozen files) | `data/raw/*.csv`, `manifest.csv` |
+| 02 | `02_weekly_panel` | Builds one weekly table (Saturday to Friday weeks) | under 1 min | `data/processed/weekly_panel.csv` |
+| 03 | `03_rq1_regimes` | RQ1: are there two regimes? Fixes the carry-over (φ) decision | under 1 min (bootstrap reused; 1-3 min with `FORCE_BOOT = True`) | `results/tables/rq1_*.csv`, `results/frozen/rq1_decision.json` |
+| 04 | `04_rq2_explain` | RQ2: does Iran news move the switching chance, in sample? | about 1 min | `results/tables/rq2_*.csv`, `results/fits/insample_filtered_2005_2026.csv` |
+| 05 | `05_oos_forecasts` | Expanding-window forecasts, 723 weekly origins | under 1 min (loads the saved forecasts; a full refit with `FORCE_OOS = True` takes about 6 min) | `results/forecasts/forecasts_main.csv`, `results/fits/params_main.csv` |
+| 06 | `06_evaluation` | RQ3: ranks the models, tests Iran news, diagnostics, stressed weeks | under 1 min | `results/tables/vol_*.csv`, `best_original.csv`, `results/figures/compare_*.png` |
+| 07 | `07_finetuning` | Log models, OVX, model average, recalibration; picks the final winner (tuned on 2013-2018 only) | **about 20 min on a fresh clone** (checkpoints are not in git, so it refits the 15 new models); seconds once checkpoints exist | `results/forecasts/forecasts_tuned.csv`, `results/tables/ft_*.csv`, `final_winner.csv` |
+| 08 | `08_events` | Nine Iran events and three non-Iran events, with six models | under 1 min | `results/tables/event_table.csv`, `results/figures/event_*.png` |
+| 09 | `09_robustness` | Does the RQ2 answer survive other choices (placebos, other indices, tone, distribution)? Also the hand-off numbers | under 1 min (reloads its saved long jobs); about 2 h if they are redone (`FORCE_*` flags) | `results/tables/rob_*.csv`, `placebo*`, `handoff*` |
+
+Notes on long runs:
+
+- **Notebook 07 is the only slow one on a fresh clone.** It saves progress after every week in `results/checkpoints/` (git-ignored) and resumes from it. Without checkpoints it refits all 723 weeks (about 20 min) and rewrites `forecasts_tuned.csv`. A checkpoint is ignored if a setting changed (the settings hash no longer matches).
+- Notebook 05 loads the committed `forecasts_main.csv` and refits only with `FORCE_OOS = True` (about 6 min, also resumable from checkpoints).
+- Notebook 09 reloads its saved long jobs (in-sample placebo about 20 min, HARX placebo 2-3 min, out-of-sample runs about 1.5 h). It redoes one only if its saved file is missing or its `FORCE_*` flag is `True`.
+- Settings are frozen in `src/brent/config.py` (and `results/frozen/`). Do not change them: the saved forecasts depend on them.
+
+## Where results live
+
+- `results/tables/`: every table as CSV.
+- `results/figures/`: every figure as PNG.
+- `results/forecasts/`: saved out-of-sample forecasts (notebooks 05 and 07).
+- `results/fits/`: saved model parameters and fit logs.
+- `results/frozen/`: decisions locked before testing (regime decision, spec fingerprints, z-score statistics).
+- `results/checkpoints/`: resume files (git-ignored).
+
+## More documentation
+
+- [`docs/findings.md`](docs/findings.md): the full findings write-up.
+- [`docs/superpowers/specs/`](docs/superpowers/specs/): the design spec, including its change log.
