@@ -2,11 +2,13 @@
 
 This file collects all our findings in one place: what we found, why we made each choice, which models forecast best and how accurate they are. Every number comes from a saved table in `results/tables/` or from the saved output of a notebook (see section 14).
 
+**Terms used in the final report.** Test (2019-2025) = evaluation period. Calm / turbulent = normal / high-volatility regime. Iran news = Iran-related news intensity (the GDELT Iran share). Final winner = preferred specification (log HAR-X), picked on the evaluation period, so its test ranking is model-comparison evidence, not an untouched test. 2026 is the untouched holdout.
+
 ---
 
 ## 1. Summary
 
-We model weekly Brent oil volatility with a two-regime Markov-switching model: a **calm** regime and a **turbulent** regime. The chance of switching from calm to turbulent can depend on general risk (GPR, VIX, last week's volatility) and on Iran news. Iran news is the share of GDELT news articles about events where Iran is one of the actors. We test this in sample on 2005-2025 and out of sample with one-week-ahead forecasts on 2019-2025 (test) and 2026 (holdout).
+We model weekly Brent oil volatility with a two-regime Markov-switching model: a **calm** regime and a **turbulent** regime. The chance of switching from calm to turbulent can depend on general risk (GPR, VIX, last week's volatility) and on Iran news. Iran news is the share of GDELT news articles about events where Iran is one of the actors. We test this in sample on 2005-2025 and out of sample with one-week-ahead forecasts on 2019-2025 (the evaluation period, called test below) and 2026 (holdout).
 
 **The three answers:**
 
@@ -89,7 +91,7 @@ We model weekly Brent oil volatility with a two-regime Markov-switching model: a
 | Hourly RV as the main target | It measures weekly variance much more precisely than daily data. | Linear models start in June 2013 and need at least 52 weeks of hourly data before they forecast. |
 | QLIKE as the main loss | Standard for variance forecasts. It stays fair when the "true" variance is measured with noise, and a few huge weeks do not dominate it the way they dominate RMSE. | All rankings use QLIKE; RMSE is shown next to it. |
 | One headline test fixed in advance | We ran 297 tests (DM, CW, GW). About 15 would look significant by chance at 5%. | Headline = M3 vs M2, QLIKE, hourly RV, test period (p = 0.72). Everything else is supporting. |
-| Test is the headline; holdout is a check; combined added later | The test period is long (365 weeks). 2026 is short (45 weeks) and dominated by one shock. Combined was added after seeing results. | Combined is never the headline, e.g. CW = 0.050 test (borderline), 0.044 combined. |
+| Test is the headline; holdout is a check; combined added later | The test period is long (365 weeks). 2026 is short (45 weeks) and dominated by one shock. Combined was added after seeing results. | Combined is never the headline, e.g. CW = 0.050 test (borderline), 0.044 combined. Because the best model is picked on the test period, test rankings are not an untouched final test; 2026 is. |
 | Best model chosen on test with a Model Confidence Set, checked on holdout | Validation only tunes settings. | No model is picked on 2013-2018. |
 | HAR and HARX_CI QLIKE treated as broken | A safety floor leaves a few forecasts almost zero (smallest 0.001 and 0.014). QLIKE punishes near-zero forecasts enormously (one week is 53% of HAR's loss). | Left out of the ranking figure, kept in all tables. Read them on RMSE. The log versions fix this. |
 | Log regime models: degenerate fits reported, not refitted | M3_log is degenerate in 210 weeks (every week from Oct 2022), M2_log in 85 weeks (2025-26). The switching constant blew up; the cap covers only slopes. | Reported as a limitation. M3_log results, including its Iran result, are not relied on. |
@@ -297,7 +299,7 @@ All 32 models, hourly RV, QLIKE (rank of 32 in brackets):
 - **QLIKE** compares forecast and actual as a ratio: QLIKE = RV/f − ln(RV/f) − 1. It is 0 for a perfect forecast and grows fast when the forecast is too low. For a feel: a single week scores about 0.2 if the forecast is twice the actual, or if the actual is about 1.75 times the forecast; about 0.38 if the actual is about 2.15 times the forecast. Weekly variance is very noisy, so even the best model is often far off in a single week.
 - **RMSE** is in variance units (%² per week). In 2019-2025 it is about 64-79 for the working models, against a mean weekly hourly variance of about 33. A few huge weeks (COVID 2020, March 2022, March 2026) drive RMSE, which is why it is not the main loss.
 - **The best models mostly capture "volatility is persistent".** GARCH-X does not significantly beat "next week = this week" (p = 0.36). Most of the skill is persistence plus a little from VIX and GPR.
-- **Calibration:** the regime models are unbiased on average (MZ not rejected, slopes 0.77-1.10). The linear models overshoot (slopes 0.50-0.70), and in 2026 much more (0.18-0.57).
+- **Calibration:** the regime models are consistent with unbiasedness (MZ not rejected, slopes 0.77-1.10). The linear models overshoot (slopes 0.50-0.70), and in 2026 much more (0.18-0.57).
 - **About one week late.** No model sees a shock coming; all react the week after.
 - **Weekly returns are unpredictable, as expected.** The regime models' return forecasts do not beat "next week's return = 0": RMSE ratio 1.00-1.02, direction right 50-53% of the time, Pesaran-Timmermann test never significant (p ≥ 0.18). This is a confirmation we wanted to show, not a weakness.
 - **P(turbulent) is the probability of a high-variance period, as intended.** As a forecast of a single big move it does worse than always using the base rate (Brier 0.14-0.22 vs 0.116 in test). The models' own big-move probability is only a little better than the base rate (Brier 0.108-0.114 vs 0.116). P(turbulent) rises in the big episodes (2020, 2022, 2026) and stays high for weeks after, which is what a regime probability should do. This confirms RQ1 rather than exposing a flaw.
@@ -379,6 +381,8 @@ Nine Iran events and three non-Iran events, with dates fixed before any estimati
 - **General risk beats country-specific news.** GPR already includes Iran tension along with other conflicts, so Iran news adds little on top.
 - **Forward-looking data helps only in surprises.** OVX is the market's own expectation of oil volatility. It helps when a shock arrives (2026) and adds nothing in normal weeks, where past volatility already says it all.
 - **2026 is one extreme shock.** The largest weekly Brent gain since 1987 sits in a 45-week holdout. Rankings there are noisy, and the fast linear models overshoot after the spike.
+- **Two-level forecasts.** M1–M3 model weekly returns, so their variance forecast moves between only two levels. That is a structural handicap against HAR and GARCH, which track volatility continuously. The Iran conclusion does not depend on this, because Iran news also adds nothing in the HAR-X and GARCH-X families.
+- **Weekend timing.** The largest shocks (Abqaiq 2019 and the 2026 strikes) fell on a Saturday. Forecasts are made at the Friday close, so that news could not enter the forecast before the shock week.
 
 ---
 
@@ -393,12 +397,14 @@ Nine Iran events and three non-Iran events, with dates fixed before any estimati
 - **Hourly data from June 2013 only,** so the linear models train on a shorter sample than the regime models.
 - **GDELT measurement.** A feed change in 2013, a filled outage week in June 2025, and step breaks in tone.
 - **Student-t regimes were not fitted** (cut).
+- **Local optima.** The Markov-switching likelihood can have several local maxima. Each model's first fit screens 30 random starts, optimizes the best with BFGS and adds 3 perturbed restarts; weekly refits warm-start from the previous week, with 3 perturbed restarts every 13 weeks and whenever a sanity check fails. No global optimizer was used.
 
 **Further work**
 - Switch from the best normal-period model to GARCH-X + OVX when M3's P(turbulent) > 0.5. This was thought of after seeing 2026, and it would have hurt in 2019-2025, so it is an idea, not a result.
 - Cap or regularise the switching constant so the log regime models stay well-behaved.
 - Use an Iran measure tied to oil supply (shipping, Hormuz, production news) instead of all Iran events.
 - Daily models, where surprise news has more room to show.
+- Re-estimate the regime models with a global optimizer such as simulated annealing (Goffe, Ferrier and Rogers, 1994) to confirm the multistart estimates reach the global maximum.
 
 ---
 

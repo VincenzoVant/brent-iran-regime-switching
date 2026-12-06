@@ -2,7 +2,7 @@
 
 MGTF 405 Business Forecasting, Group 7 final project (due Mon Dec 7, 2026).
 
-We model weekly Brent oil volatility with a **two-regime Markov-switching model**: a calm regime and a turbulent regime, where the chance of switching can depend on news. The news is the share of GDELT news articles about events where Iran is one of the actors, next to general geopolitical risk (GPR) and stock-market fear (VIX). Three research questions:
+We model weekly Brent oil volatility with a **two-regime Markov-switching model**: a calm regime and a turbulent regime, where the chance of switching can depend on news. The news is the share of GDELT news articles about events where Iran is one of the actors, next to general geopolitical risk (GPR) and stock-market fear (VIX). In the report the two regimes are called normal and high-volatility, 2019-2025 is the evaluation period, and the Iran variable is Iran-related news intensity. Three research questions:
 
 - **RQ1.** Does Brent switch between a calm and a turbulent regime? (notebook 03)
 - **RQ2.** Does Iran news push Brent from calm into turbulent, in sample? (notebook 04, checked in 09)
@@ -12,9 +12,9 @@ We model weekly Brent oil volatility with a **two-regime Markov-switching model*
 
 - **Two regimes exist (RQ1).** The bootstrap test against one regime gives p = 0.005. The two regimes differ in volatility, and the carry-over of last week's return is the same in both.
 - **Iran news adds little (RQ2).** On 2005-2025 the Iran effect is +0.22 (p = 0.44) and the likelihood-ratio test of M3 vs M2 gives p = 0.49. General risk matters more: the controls are jointly significant (p = 0.023) and GPR is significant on its own (p = 0.014).
-- **Iran news does not forecast better (RQ3).** M3 (with Iran news) vs M2 (without): QLIKE loss 0.380 vs 0.386 on the 2019-2025 test period. Tests are not significant (Diebold-Mariano p = 0.72); the Clark-West test is borderline (p = 0.050).
-- **Simple linear models forecast better than the regime models.** The best original model is GARCH-X (QLIKE 0.236). The "next week = this week" baseline (0.257) beats every regime model. The final winner is a log HAR-X with GPR and VIX, without Iran news (test QLIKE 0.206), but it does not hold up in the 2026 holdout (rank 18 of 32).
-- **Nobody saw the shocks coming.** Around the Iran events, most did not cause turbulence, and no model's turbulence probability rose before a shock. It jumps a week later. In the 2026 holdout every working model does worse, the linear ones most. GARCH-X with OVX (oil volatility index) is the most consistent model across test and holdout.
+- **Iran news does not forecast better (RQ3).** M3 (with Iran news) vs M2 (without): QLIKE loss 0.380 vs 0.386 on the 2019-2025 evaluation period. Tests are not significant (Diebold-Mariano p = 0.72); the Clark-West test is borderline (p = 0.050).
+- **Simple linear models forecast better than the regime models.** The best original model is GARCH-X (QLIKE 0.237; 0.236 with Iran news, a negligible gain). The "next week = this week" baseline (0.257) beats every regime model. The best model on 2019-2025 is a log HAR-X with GPR and VIX, without Iran news (QLIKE 0.206). It was picked on that period, and it falls to rank 18 of 32 in the 2026 holdout.
+- **No model anticipated the shocks.** Around the Iran events, most did not cause turbulence, and for the October 2024, June 2025 and 2026 shocks, no model's turbulence probability rose before the event week. It jumps a week later. In the 2026 holdout every working model does worse, the linear ones most. GARCH-X with OVX (oil volatility index) is the most consistent model across the evaluation period and the holdout.
 - **Known limit.** The log versions of M2 and M3 gave degenerate fits in some periods. We report this and do not refit.
 
 The full write-up with all numbers is in [`docs/findings.md`](docs/findings.md).
@@ -49,7 +49,7 @@ Every notebook runs top to bottom with **Restart, then Run All**, in order 01 to
 | 04 | `04_rq2_explain` | RQ2: does Iran news move the switching chance, in sample? | about 1 min | `results/tables/rq2_*.csv`, `results/fits/insample_filtered_2005_2026.csv` |
 | 05 | `05_oos_forecasts` | Expanding-window forecasts, 723 weekly origins | under 1 min (loads the saved forecasts; a full refit with `FORCE_OOS = True` takes about 6 min) | `results/forecasts/forecasts_main.csv`, `results/fits/params_main.csv` |
 | 06 | `06_evaluation` | RQ3: ranks the models, tests Iran news, diagnostics, stressed weeks | under 1 min | `results/tables/vol_*.csv`, `best_original.csv`, `results/figures/compare_*.png` |
-| 07 | `07_finetuning` | Log models, OVX, model average, recalibration; picks the final winner (tuned on 2013-2018 only) | **about 20 min on a fresh clone** (checkpoints are not in git, so it refits the 15 new models); seconds once checkpoints exist | `results/forecasts/forecasts_tuned.csv`, `results/tables/ft_*.csv`, `final_winner.csv` |
+| 07 | `07_finetuning` | Log models, OVX, model average, recalibration; settings tuned on 2013-2018 only; best model picked on 2019-2025 | **about 20 min on a fresh clone** (checkpoints are not in git, so it refits the 15 new models); seconds once checkpoints exist | `results/forecasts/forecasts_tuned.csv`, `results/tables/ft_*.csv`, `final_winner.csv` |
 | 08 | `08_events` | Nine Iran events and three non-Iran events, with six models | under 1 min | `results/tables/event_table.csv`, `results/figures/event_*.png` |
 | 09 | `09_robustness` | Does the RQ2 answer survive other choices (placebos, other indices, tone, distribution)? Also the hand-off numbers | under 1 min (reloads its saved long jobs); about 2 h if they are redone (`FORCE_*` flags) | `results/tables/rob_*.csv`, `placebo*`, `handoff*` |
 
